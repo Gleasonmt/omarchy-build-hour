@@ -1,0 +1,107 @@
+// player.js: runs one theme in index.html. READ-ONLY FOR TEAMS.
+//
+// URL options:
+//   ?theme=<folder>   which theme to play (default: _example; "greybox" = blueprint only)
+//   &guides=1         draw the fixed positions on top of your art
+//   &hud=1            show time, beat and pose in the corner
+//   &t=5.2            freeze on one moment (handy for screenshots)
+//   &once=1           play once and hold the last frame (default: loop)
+//
+// Keys while previewing: Space pause, ← → step 0.1s, R restart, G guides, H hud.
+//
+// For automated checks, window.buildHour reports
+// { status: 'loading' | 'playing' | 'done' | 'error', t, errors }, also
+// mirrored as <html data-status="..." data-errors="N">.
+
+import { loadTheme, renderFrame } from './engine.js';
+import { DURATION } from './layout.js';
+
+const params = new URLSearchParams(location.search);
+const themeName = params.get('theme') || '_example';
+const frozenT = params.has('t') ? Number(params.get('t')) : null;
+const once = params.get('once') === '1';
+let guides = params.get('guides') === '1';
+let hud = params.get('hud') === '1';
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const status = (window.buildHour = { theme: themeName, status: 'loading', t: 0, errors: [] });
+
+function showError(msg) {
+  status.status = 'error';
+  status.errors.push(msg);
+  const el = document.getElementById('error');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+let theme;
+try {
+  theme = await loadTheme(themeName);
+  document.title = `${theme.meta.team} · Omarchy Build Hour`;
+} catch (err) {
+  console.error(err);
+  showError(`Could not load theme "${themeName}": ${err.message}`);
+  theme = await loadTheme('greybox');
+}
+
+const HOLD = 1; // seconds to hold the final frame before looping
+let start = performance.now();
+let paused = frozenT !== null;
+let pausedAt = frozenT ?? 0;
+
+function currentTime(now) {
+  if (paused) return pausedAt;
+  const elapsed = (now - start) / 1000;
+  if (once) return Math.min(elapsed, DURATION);
+  if (elapsed > DURATION + HOLD) {
+    start = now;
+    return 0;
+  }
+  return Math.min(elapsed, DURATION);
+}
+
+function drawHud(s) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(12, 12, 330, 54);
+  ctx.fillStyle = '#fff';
+  ctx.font = '13px ui-monospace, monospace';
+  ctx.fillText(`t=${s.t.toFixed(2)}s  beat=${s.beat.name} (${s.beat.p.toFixed(2)})  ${s.scene}`, 22, 34);
+  ctx.fillText(`char ${s.char.pose} p=${s.char.p.toFixed(2)} x=${s.char.x.toFixed(0)} y=${s.char.y}`, 22, 54);
+  ctx.restore();
+}
+
+function frame(now) {
+  const t = currentTime(now);
+  const s = renderFrame(ctx, theme, t, { guides });
+  if (hud) drawHud(s);
+  status.t = t;
+  status.errors = [...new Set([...status.errors, ...theme.errors])];
+  if (status.status !== 'error') status.status = t >= DURATION ? 'done' : 'playing';
+  // Mirrored on <html data-status> so headless checks can read it from the DOM.
+  document.documentElement.dataset.status = status.status;
+  document.documentElement.dataset.errors = status.errors.length;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+addEventListener('keydown', (e) => {
+  const now = performance.now();
+  if (e.key === ' ') {
+    if (paused) start = now - pausedAt * 1000;
+    else pausedAt = currentTime(now);
+    paused = !paused;
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    pausedAt = Math.max(0, Math.min(DURATION, (paused ? pausedAt : currentTime(now)) + (e.key === 'ArrowRight' ? 0.1 : -0.1)));
+    paused = true;
+  } else if (e.key === 'r' || e.key === 'R') {
+    start = now;
+    paused = false;
+  } else if (e.key === 'g' || e.key === 'G') {
+    guides = !guides;
+  } else if (e.key === 'h' || e.key === 'H') {
+    hud = !hud;
+  } else return;
+  e.preventDefault();
+});
