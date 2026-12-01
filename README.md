@@ -14,12 +14,17 @@ Heinemeier Hansson (DHH).
 
 ## Run it
 
-ES modules don't load from `file://`, so serve the folder:
+Open it in its own Chromium (or Chrome) window. No web server needed:
 
 ```sh
-python -m http.server 8000
-# then open http://localhost:8000/index.html?theme=_example
+chromium --app="file://$PWD/index.html?theme=greybox" \
+  --allow-file-access-from-files --user-data-dir="$HOME/.cache/build-hour-preview"
 ```
+
+Browsers block pages opened from files from loading their other files, so the
+`--allow-file-access-from-files` flag is needed. The separate
+`--user-data-dir` keeps that setting in this one window, away from your
+normal browser.
 
 | URL | What you get |
 | --- | --- |
@@ -55,6 +60,14 @@ Then edit only `themes/<your-team>/`: `theme.js` (the draw functions),
 `theme.json` (team name and members, which the engine shows as the credit tag)
 and `CREDITS.md` (sources and licences for any assets you didn't make).
 
+Using an AI agent? Point it at `AGENTS.md` (also linked as `CLAUDE.md`, so
+Claude Code reads it automatically). It has every rule and the full theme API.
+For example: "Read AGENTS.md and build a cyberpunk theme for team neon-owls."
+
+Before submitting, run `./check.sh <your-team>`. It checks the folder, plays the
+theme in a hidden browser, prints any errors and saves screenshots of the key
+moments.
+
 ## Repo layout
 
 - `engine/`: shared timeline, layout, camera, grey-box and credits. Read-only for teams.
@@ -64,3 +77,5 @@ and `CREDITS.md` (sources and licences for any assets you didn't make).
   - `helpers.js`: easing, seeded random and `drawOmarchyLogo()` for themes to import
 - `themes/_example/`: a working placeholder theme to copy
 - `themes/<team>/`: one folder per team
+- `AGENTS.md` (and `CLAUDE.md`, a link to it): the rules and theme API for AI agents
+- `check.sh`: checks a theme and screenshots it
