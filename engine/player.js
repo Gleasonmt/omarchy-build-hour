@@ -3,7 +3,7 @@
 // URL options:
 //   ?theme=<folder>   which theme to play (default: _example; "greybox" = blueprint only)
 //   &guides=1         draw the fixed positions on top of your art
-//   &hud=1            show time, beat and pose in the corner
+//   &hud=1            show time, beat, pose and draw time in the corner
 //   &t=5.2            freeze on one moment (handy for screenshots)
 //   &once=1           play once and hold the last frame (default: loop seamlessly)
 //
@@ -62,20 +62,33 @@ function currentTime(now) {
   return elapsed;
 }
 
+// How long the theme takes to draw a frame, averaged over the last 30 frames.
+// Under ~8 ms here leaves room for slower laptops to keep 60 fps.
+const drawTimes = [];
+function drawMs() {
+  return drawTimes.reduce((a, b) => a + b, 0) / Math.max(1, drawTimes.length);
+}
+
 function drawHud(s) {
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(12, 12, 330, 54);
+  ctx.fillRect(12, 12, 330, 74);
   ctx.fillStyle = '#fff';
   ctx.font = '13px ui-monospace, monospace';
   ctx.fillText(`t=${s.t.toFixed(2)}s  beat=${s.beat.name} (${s.beat.p.toFixed(2)})  ${s.scene}`, 22, 34);
   ctx.fillText(`char ${s.char.pose} p=${s.char.p.toFixed(2)} x=${s.char.x.toFixed(0)} y=${s.char.y}`, 22, 54);
+  const ms = drawMs();
+  ctx.fillStyle = ms > 12 ? '#ff6b6b' : ms > 8 ? '#ffd166' : '#8ce99a';
+  ctx.fillText(`draw ${ms.toFixed(1)} ms per frame (aim for under 8)`, 22, 74);
   ctx.restore();
 }
 
 function frame(now) {
   const t = currentTime(now);
+  const t0 = performance.now();
   const s = renderFrame(ctx, theme, t, { guides });
+  drawTimes.push(performance.now() - t0);
+  if (drawTimes.length > 30) drawTimes.shift();
   if (hud) drawHud(s);
   status.t = t;
   status.errors = [...new Set([...status.errors, ...theme.errors])];

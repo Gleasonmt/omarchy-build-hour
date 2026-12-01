@@ -47,8 +47,10 @@ briefly, then start building.
 9. **Only use assets you're allowed to use**, and list every one you didn't
    make (source and licence) in `themes/<team>/CREDITS.md`. Generated art is
    fine: note which tool made it.
-10. **Fill in `theme.json`** with the team name and members' names or GitHub
-    handles. The engine draws this credit tag for you. Don't draw your own.
+10. **Fill in `theme.json`** with the team name and every member's name or
+    GitHub handle. Ask the team who's in it: don't guess from the git config,
+    which only knows whose laptop it is. The engine draws this credit tag for
+    you. Don't draw your own.
 11. **Keep it work-friendly.** It plays on a big screen at a meetup.
 12. **Keep every file under 50 MB** (GitHub refuses files over 100 MB).
     Compress big images.
@@ -171,6 +173,24 @@ the character standing on it. Suggested heights: 130px outside
 - `s.char.facing` is `'right'` (side-on, moving right) or `'away'` (back to
   the camera).
 
+## Keep it fast
+
+The montage plays every theme back to back on an ordinary laptop, so each
+frame has to draw quickly. Aim for **under 8 ms per frame**: preview with
+`&hud=1` and watch the "draw" line (green is fine, yellow is borderline, red
+is too slow), especially while the character goes through the door and
+during the reveal.
+
+- **Don't use `ctx.filter`** (blur, brightness, etc.) in draw functions. It is
+  many times slower than anything else on the canvas. To darken something,
+  draw it with a lower `globalAlpha` or draw a dark shape over it.
+- **Use `shadowBlur` sparingly** for glows: a few shapes, not hundreds. For
+  lots of glowing things, pre-render one glowing sprite in `setup()` and
+  stamp it with `drawImage`.
+- **Pre-render anything that doesn't move** (skyline, brick walls, posters)
+  once in `setup()` into an off-screen canvas, and draw that each frame.
+- Keep particle counts sensible: hundreds, not tens of thousands.
+
 ## Three things that break the montage
 
 1. **Draw every frame from `s` alone.** The engine may draw any moment in any
@@ -259,7 +279,7 @@ keeps this setting out of the team's normal browser.
 | Add to the URL | What you get |
 | --- | --- |
 | `&guides=1` | the fixed positions drawn on top of your art |
-| `&hud=1` | the time, beat and character pose |
+| `&hud=1` | the time, beat, character pose and draw time per frame |
 | `&t=5.2` | freeze on one moment |
 | `&once=1` | play once instead of looping |
 

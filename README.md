@@ -31,7 +31,7 @@ normal browser.
 | `index.html?theme=greybox` | the grey-box blueprint |
 | `index.html?theme=<team>` | your theme |
 | `&guides=1` | the fixed door/seat/screen positions drawn on top |
-| `&hud=1` | time, beat and character pose |
+| `&hud=1` | time, beat, character pose and draw time per frame |
 | `&t=5.2` | freeze on one moment |
 | `&once=1` | play once instead of looping |
 
