@@ -6,6 +6,8 @@
 //   &hud=1            show time, beat, pose and draw time in the corner
 //   &t=5.2            freeze on one moment (handy for screenshots)
 //   &once=1           play once and hold the last frame (default: loop seamlessly)
+//   &bench=1          time how long 150 frames take to draw and log the result
+//                     (check.sh uses this)
 //
 // Keys while previewing: Space pause, ← → step 0.1s, R restart, G guides, H hud.
 //
@@ -45,6 +47,23 @@ try {
   theme = await loadTheme('greybox');
 }
 
+// Benchmark: draw 150 frames spread over the scene as fast as possible, with
+// the real clock, and log the times. check.sh reads the BENCH line.
+if (params.get('bench') === '1') {
+  const times = [];
+  for (let i = 0; i < 150; i++) {
+    const t0 = performance.now();
+    renderFrame(ctx, theme, (i * 0.1) % 15);
+    ctx.getImageData(0, 0, 1, 1); // wait for the drawing to really finish
+    times.push(performance.now() - t0);
+  }
+  times.sort((a, b) => a - b);
+  const r = { median: times[75], p95: times[142], max: times[149] };
+  for (const k in r) r[k] = Math.round(r[k] * 10) / 10;
+  console.log(`BENCH median=${r.median} p95=${r.p95} max=${r.max}`);
+  status.bench = r;
+}
+
 // Looping is seamless: the last frame of the scene is its own first frame
 // (see "the loop" in engine.js), so it wraps straight round with no pause.
 let start = performance.now();
@@ -79,7 +98,8 @@ function drawHud(s) {
   ctx.fillText(`char ${s.char.pose} p=${s.char.p.toFixed(2)} x=${s.char.x.toFixed(0)} y=${s.char.y}`, 22, 54);
   const ms = drawMs();
   ctx.fillStyle = ms > 12 ? '#ff6b6b' : ms > 8 ? '#ffd166' : '#8ce99a';
-  ctx.fillText(`draw ${ms.toFixed(1)} ms per frame (aim for under 8)`, 22, 74);
+  // A headless screenshot freezes the clock, so the time reads 0 there.
+  ctx.fillText(ms > 0 ? `draw ${ms.toFixed(1)} ms per frame (aim for under 8)` : 'draw time: not measured here (use ./check.sh)', 22, 74);
   ctx.restore();
 }
 

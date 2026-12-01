@@ -6,7 +6,8 @@
 # It checks the folder (name, theme.json, CREDITS.md, file sizes, no
 # internet URLs in code), then plays the theme in a hidden browser and
 # saves screenshots of the key moments so you (or your agent) can look at
-# them. Any error the theme throws is printed. Exits 1 if anything failed.
+# them. Any error the theme throws is printed, and the drawing speed is
+# measured. Exits 1 if anything failed.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -89,6 +90,36 @@ if [[ -z "$errors" ]]; then
 else
   bad "the browser reported errors (a function that throws is replaced by the grey-box):"
   echo "$errors" | sed 's/^/        /'
+fi
+
+# 3. Speed: time 150 frames with the real clock (screenshots freeze the clock,
+# so this is a separate run). Hidden browsers draw without the graphics card,
+# so these numbers are slower than a real window; the limits allow for that.
+benchlog="$out/bench.log"
+"$browser" --headless=new --allow-file-access-from-files --user-data-dir="$profile" \
+  --enable-logging=stderr --v=0 "file://$PWD/index.html?theme=$team&bench=1" >"$benchlog" 2>&1 &
+bpid=$!
+bench=""
+for _ in $(seq 1 150); do
+  bench=$(grep -m1 -o 'BENCH [^"]*' "$benchlog" 2>/dev/null)
+  [[ -n "$bench" ]] && break
+  sleep 0.2
+done
+kill "$bpid" 2>/dev/null
+wait "$bpid" 2>/dev/null
+if [[ -z "$bench" ]]; then
+  bad "could not measure the drawing speed"
+else
+  median=$(sed -E 's/.*median=([0-9.]+).*/\1/' <<<"$bench")
+  p95=$(sed -E 's/.*p95=([0-9.]+).*/\1/' <<<"$bench")
+  speed="drawing speed: ${median} ms per frame typically, ${p95} ms for the slowest 5%"
+  if awk -v m="$median" -v p="$p95" 'BEGIN { exit !(m > 16 || p > 40) }'; then
+    bad "$speed. Too slow for the montage: see \"Keep it fast\" in AGENTS.md"
+  elif awk -v m="$median" -v p="$p95" 'BEGIN { exit !(m > 10 || p > 25) }'; then
+    echo "  warn  $speed. A bit heavy: see \"Keep it fast\" in AGENTS.md"
+  else
+    ok "$speed"
+  fi
 fi
 
 if command -v magick >/dev/null; then

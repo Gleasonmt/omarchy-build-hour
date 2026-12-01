@@ -176,10 +176,11 @@ the character standing on it. Suggested heights: 130px outside
 ## Keep it fast
 
 The montage plays every theme back to back on an ordinary laptop, so each
-frame has to draw quickly. Aim for **under 8 ms per frame**: preview with
-`&hud=1` and watch the "draw" line (green is fine, yellow is borderline, red
-is too slow), especially while the character goes through the door and
-during the reveal.
+frame has to draw quickly. Aim for **under 8 ms per frame** in a real
+window. `./check.sh` measures it for you and fails a theme that's too slow.
+A person previewing in a window can also add `&hud=1` and watch the "draw"
+line (green is fine, yellow is borderline, red is too slow). Screenshots
+can't show the draw time: their clock is frozen.
 
 - **Don't use `ctx.filter`** (blur, brightness, etc.) in draw functions. It is
   many times slower than anything else on the canvas. To darken something,
@@ -294,7 +295,8 @@ R restart, G guides, H hud.
 
 It checks the folder (name, `theme.json`, `CREDITS.md`, file sizes, no
 internet URLs), plays the theme in a hidden browser, prints any errors your
-draw functions throw, and saves screenshots of six key moments. **Open the
+draw functions throw, measures the drawing speed, and saves screenshots of
+six key moments. **Open the
 screenshots and look at them**: check that the character stands on the
 ground, the door and screen line up, the logo is on the screen at 11s, and
 nothing grey from the blueprint is showing through. Fix problems, run it

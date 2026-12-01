@@ -65,8 +65,8 @@ Claude Code reads it automatically). It has every rule and the full theme API.
 For example: "Read AGENTS.md and build a cyberpunk theme for team neon-owls."
 
 Before submitting, run `./check.sh <your-team>`. It checks the folder, plays the
-theme in a hidden browser, prints any errors and saves screenshots of the key
-moments.
+theme in a hidden browser, prints any errors, measures the drawing speed and
+saves screenshots of the key moments.
 
 ## Repo layout
 
