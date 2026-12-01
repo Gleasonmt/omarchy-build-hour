@@ -8,15 +8,15 @@
 //   ctx  a CanvasRenderingContext2D, already moved/zoomed by the camera. Draw
 //        in WORLD coordinates: the 1280x720 set described in engine/layout.js.
 //   s    the state at this moment (from engine/timeline.js):
-//          s.t              seconds since start, 0..10
-//          s.scene          'exterior' (0 to 4.5s) or 'classroom' (4.5 to 10s)
+//          s.t              seconds since start, 0..15
+//          s.scene          'exterior' (0 to 6.5s) or 'classroom' (6.5 to 15s)
 //          s.beat           { name: 'outside'|'door'|'seat'|'reveal', index, p }
 //          s.char           { x, y, pose, p, phase, facing }: (x, y) is the
 //                           character's FEET, centre-bottom. Draw upwards from it.
 //                           pose: run, stop, open, enter, stand, walk, sit, seated
 //          s.door.open      0..1, the exterior door opening
 //          s.classroomDoor.open  0..1
-//          s.projector      { on, time, p }: on from exactly 7.0s
+//          s.projector      { on, time, p }: on from exactly 10.5s
 //          s.camera         { x, y, zoom } (already applied for you)
 //          s.layout         everything in engine/layout.js
 //
@@ -52,7 +52,7 @@ const C = {
 //   }
 export async function setup() {}
 
-// EXTERIOR (0s to 4.5s)
+// EXTERIOR (0s to 6.5s)
 
 // Sky and street. Fill the whole 1280x720 set.
 export function drawBackground(ctx, s) {
@@ -93,7 +93,7 @@ export function drawDoor(ctx, s) {
   ctx.fillRect(d.x, d.y, w, d.h);
 }
 
-// CLASSROOM (4.5s to 10s)
+// CLASSROOM (6.5s to 15s)
 
 // Walls, floor, classroom door, desks and classmates.
 export function drawClassroom(ctx, s) {
@@ -120,7 +120,9 @@ export function drawClassroom(ctx, s) {
 }
 
 // The projector screen. MUST fill s.layout.classroom.screen, and the Omarchy
-// logo MUST appear on it once s.projector.on is true (from 7.0s).
+// logo MUST appear on it once s.projector.on is true (from 10.5s).
+// From 13.7s the engine shows the next scene on the screen and flies the camera
+// into it (the loop). You don't need to draw anything for that.
 export function drawProjector(ctx, s) {
   const sc = s.layout.classroom.screen;
   if (!s.projector.on) {

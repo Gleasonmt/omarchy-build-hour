@@ -5,7 +5,7 @@
 //   &guides=1         draw the fixed positions on top of your art
 //   &hud=1            show time, beat and pose in the corner
 //   &t=5.2            freeze on one moment (handy for screenshots)
-//   &once=1           play once and hold the last frame (default: loop)
+//   &once=1           play once and hold the last frame (default: loop seamlessly)
 //
 // Keys while previewing: Space pause, ← → step 0.1s, R restart, G guides, H hud.
 //
@@ -45,7 +45,8 @@ try {
   theme = await loadTheme('greybox');
 }
 
-const HOLD = 1; // seconds to hold the final frame before looping
+// Looping is seamless: the last frame of the scene is its own first frame
+// (see "the loop" in engine.js), so it wraps straight round with no pause.
 let start = performance.now();
 let paused = frozenT !== null;
 let pausedAt = frozenT ?? 0;
@@ -54,11 +55,11 @@ function currentTime(now) {
   if (paused) return pausedAt;
   const elapsed = (now - start) / 1000;
   if (once) return Math.min(elapsed, DURATION);
-  if (elapsed > DURATION + HOLD) {
-    start = now;
-    return 0;
+  if (elapsed >= DURATION) {
+    start += Math.floor(elapsed / DURATION) * DURATION * 1000;
+    return (now - start) / 1000;
   }
-  return Math.min(elapsed, DURATION);
+  return elapsed;
 }
 
 function drawHud(s) {

@@ -7,7 +7,6 @@
 
 import * as L from './layout.js';
 import { clamp, lerp, easeInOut } from './timeline.js';
-import { drawOmarchyLogo } from './omarchy-logo.js';
 
 const G = {
   sky: '#2b2d31',
@@ -19,6 +18,13 @@ const G = {
   line: '#c9cdd3',
   text: '#e6e8eb',
 };
+
+// Mix two #rrggbb colours: p = 0 gives a, p = 1 gives b.
+function lerpColor(a, b, p) {
+  const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [n(a), n(b)];
+  return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], p))).join(',')})`;
+}
 
 function label(ctx, text, x, y, color = G.text) {
   ctx.save();
@@ -107,24 +113,46 @@ export function drawProjector(ctx, s) {
     label(ctx, 'SCREEN', sc.x + sc.w / 2, sc.y + sc.h / 2 + 5, G.mid);
     return;
   }
-  // Flick on: a couple of quick flickers, then steady.
+  // Flick on: a couple of quick flickers, then steady. The screen stays blank:
+  // just projector light. What goes on it is up to each theme, and at the end
+  // the engine shows the next scene on it (the loop).
   const tt = s.projector.time;
   const flicker = tt < 0.25 ? (Math.floor(tt * 24) % 2 ? 0.35 : 1) : 1;
+  const warm = easeInOut(clamp(tt / 0.6)); // lamp warming up
+  const pr = L.classroom.projector;
+  const cx = sc.x + sc.w / 2;
+  const cy = sc.y + sc.h / 2;
   ctx.save();
   ctx.globalAlpha = flicker;
-  // Light beam from the projector to the screen
-  const pr = L.classroom.projector;
-  ctx.fillStyle = 'rgba(230,232,235,0.08)';
+
+  // Glow spilling onto the wall around the screen.
+  const glow = ctx.createRadialGradient(cx, cy, sc.h * 0.3, cx, cy, sc.w * 0.95);
+  glow.addColorStop(0, `rgba(225,230,240,${0.22 * warm})`);
+  glow.addColorStop(1, 'rgba(225,230,240,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(sc.x - sc.w, sc.y - sc.h, sc.w * 3, sc.h * 3);
+
+  // Light beam from the projector to the screen: brighter near the lens.
+  const beam = ctx.createLinearGradient(pr.x, pr.y, cx, sc.y + sc.h);
+  beam.addColorStop(0, `rgba(240,242,246,${0.28 * warm})`);
+  beam.addColorStop(1, `rgba(240,242,246,${0.06 * warm})`);
+  ctx.fillStyle = beam;
   ctx.beginPath();
   ctx.moveTo(pr.x - 10, pr.y);
   ctx.lineTo(sc.x, sc.y + sc.h);
   ctx.lineTo(sc.x + sc.w, sc.y + sc.h);
   ctx.lineTo(pr.x + 10, pr.y);
   ctx.fill();
-  ctx.fillStyle = '#d8dbe0';
+
+  // The lit screen: blank, with a soft hotspot in the middle like a real
+  // projector, fading a little towards the corners.
+  ctx.fillStyle = lerpColor('#26272b', '#d8dbe0', warm);
   ctx.fillRect(sc.x, sc.y, sc.w, sc.h);
-  const grow = 0.85 + 0.15 * easeInOut(clamp(tt / 0.8));
-  drawOmarchyLogo(ctx, sc.x + sc.w / 2, sc.y + sc.h / 2, sc.w * 0.7 * grow, G.dark);
+  const hot = ctx.createRadialGradient(cx, cy, 0, cx, cy, sc.w * 0.6);
+  hot.addColorStop(0, `rgba(255,255,255,${0.55 * warm})`);
+  hot.addColorStop(1, `rgba(120,125,135,${0.25 * warm})`);
+  ctx.fillStyle = hot;
+  ctx.fillRect(sc.x, sc.y, sc.w, sc.h);
   ctx.restore();
 }
 

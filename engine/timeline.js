@@ -1,4 +1,4 @@
-// timeline.js: what happens at every moment of the 10 seconds.
+// timeline.js: what happens at every moment of the 15 seconds.
 //
 // READ-ONLY FOR TEAMS. getState(t) is a pure function: the same t always gives
 // the same answer, so every theme hits the same beats at the same moments.
@@ -17,27 +17,36 @@ export const easeIn = (p) => p * p * p;
 
 // The four beats from the plan. `beat.p` is progress through the current beat.
 export const BEATS = [
-  { name: 'outside', start: 0, end: 3 },
-  { name: 'door', start: 3, end: 5 },
-  { name: 'seat', start: 5, end: 7 },
-  { name: 'reveal', start: 7, end: 10 },
+  { name: 'outside', start: 0, end: 4 },
+  { name: 'door', start: 4, end: 7 },
+  { name: 'seat', start: 7, end: 10.5 },
+  { name: 'reveal', start: 10.5, end: 15 },
 ];
 
 // Key moments (seconds). Everything below is derived from these.
 export const T = {
-  arriveAtDoor: 3.0, // character reaches the exterior door
-  doorOpenStart: 3.2, // door starts opening
-  doorOpenEnd: 3.8, // door fully open
-  enterEnd: 4.5, // character has gone through the door
-  fadeOutStart: 4.2, // exterior fades to black
-  cut: 4.5, // switch from exterior set to classroom set
-  fadeInEnd: 4.9, // classroom fully visible
-  walkStart: 5.0, // character starts walking to the seat
-  walkEnd: 6.4, // character reaches the seat
-  sitEnd: 7.0, // character is fully seated
-  projectorOn: 7.0, // projector flicks on
-  end: 10.0,
+  arriveAtDoor: 4.0, // character reaches the exterior door
+  doorOpenStart: 4.4, // door starts opening
+  doorOpenEnd: 5.3, // door fully open
+  enterEnd: 6.5, // character has gone through the door
+  fadeOutStart: 6.0, // exterior fades to black
+  cut: 6.5, // switch from exterior set to classroom set
+  fadeInEnd: 7.0, // classroom fully visible
+  walkStart: 7.2, // character starts walking to the seat
+  walkEnd: 9.4, // character reaches the seat
+  sitEnd: 10.5, // character is fully seated
+  projectorOn: 10.5, // projector flicks on
+  diveStart: 13.5, // camera starts flying into the projector screen
+  handoffStart: 13.7, // the next scene starts to appear on the screen
+  handoffEnd: 14.4, // the screen shows only the next scene
+  end: 15.0, // the screen fills the whole frame: cut to the next scene
 };
+
+// The loop: at T.end the projector screen fills the frame exactly (it is
+// 16:9, like the canvas), showing the opening shot of the next scene. So each
+// scene flows straight into the next one in the montage, and a single scene
+// loops seamlessly into itself.
+export const SCREEN_FILL_ZOOM = L.WIDTH / L.classroom.screen.w; // 2.667
 
 // How many strides per second while running/walking (for leg animation).
 const RUN_STRIDES = 3.2;
@@ -111,10 +120,18 @@ function camera(t) {
     // Classroom wide shot.
     return { x: 640, y: 360, zoom: 1.0 };
   }
-  // Slow zoom on the projector screen.
-  const p = easeInOut(progress(t, T.projectorOn, T.end));
+  // Slow zoom on the projector screen...
   const sc = L.classroom.screen;
-  return { x: 640, y: lerp(360, sc.y + sc.h / 2 + 90, p), zoom: lerp(1.0, 1.3, p) };
+  const slow = easeInOut(progress(t, T.projectorOn, T.diveStart));
+  const slowCam = { x: 640, y: lerp(360, sc.y + sc.h / 2 + 90, slow), zoom: lerp(1.0, 1.3, slow) };
+  if (t < T.diveStart) return slowCam;
+  // ...then fly into it until the screen fills the frame exactly at T.end.
+  const dive = easeInOut(progress(t, T.diveStart, T.end));
+  return {
+    x: lerp(slowCam.x, sc.x + sc.w / 2, dive),
+    y: lerp(slowCam.y, sc.y + sc.h / 2, dive),
+    zoom: lerp(slowCam.zoom, SCREEN_FILL_ZOOM, dive),
+  };
 }
 
 // Keep the camera inside the 1280x720 set so nothing outside it is shown.
@@ -128,7 +145,7 @@ function clampCamera(cam) {
   };
 }
 
-// Everything a theme needs to know about time t (0..10 seconds).
+// Everything a theme needs to know about time t (0..15 seconds).
 export function getState(t) {
   t = clamp(t, 0, L.DURATION);
   const beatIndex = BEATS.findIndex((b) => t < b.end);
@@ -140,7 +157,7 @@ export function getState(t) {
   else if (t >= T.cut && t < T.fadeInEnd) fade = 1 - progress(t, T.cut, T.fadeInEnd);
 
   return {
-    t, // seconds since the start, 0..10
+    t, // seconds since the start, 0..15
     scene: t < T.cut ? 'exterior' : 'classroom',
     beat: { name: b.name, index: BEATS.indexOf(b), p: progress(t, b.start, b.end) },
     char: character(t),
@@ -154,12 +171,18 @@ export function getState(t) {
       open: t < T.cut ? 0 : 1 - easeInOut(progress(t, T.walkStart + 0.2, T.walkStart + 0.8)),
     },
     projector: {
-      on: t >= T.projectorOn, // true from exactly 7.0s
-      // Seconds since the projector turned on (0 before 7s).
+      on: t >= T.projectorOn, // true from exactly 10.5s
+      // Seconds since the projector turned on (0 before 10.5s).
       time: Math.max(0, t - T.projectorOn),
-      // 0..1 progress through the reveal (7s to 10s).
+      // 0..1 progress through the reveal (10.5s to 15s).
       p: progress(t, T.projectorOn, T.end),
     },
+    // 0..1: how much of the next scene the engine is showing on the projector
+    // screen (13.7s to 14.4s). The engine draws it for you; themes don't need
+    // to do anything with this, but can use it to dim effects on the screen.
+    handoff: progress(t, T.handoffStart, T.handoffEnd),
+    // 0..1: credit tag opacity (fades in at the start, out during the dive).
+    creditAlpha: Math.min(progress(t, 0.2, 0.8), 1 - progress(t, T.diveStart, T.diveStart + 0.4)),
     camera: clampCamera(camera(t)),
     fade,
   };

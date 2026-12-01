@@ -7,7 +7,7 @@
 // use the same coordinate system as the canvas: (0,0) is the top-left corner,
 // x grows to the right and y grows downwards.
 //
-//   EXTERIOR (0s to 4.5s)                CLASSROOM (4.5s to 10s)
+//   EXTERIOR (0s to 6.5s)                CLASSROOM (6.5s to 15s)
 //   +---------------------------+        +---------------------------+
 //   |  sky                      |        |   +-------------------+   |
 //   |        +-------------+    |        |   |  PROJECTOR SCREEN |   |
@@ -23,9 +23,9 @@
 
 export const WIDTH = 1280;
 export const HEIGHT = 720;
-export const DURATION = 10; // seconds, exactly
+export const DURATION = 15; // seconds, exactly
 
-// Exterior set (0s to 4.5s)
+// Exterior set (0s to 6.5s)
 export const exterior = {
   // y of the street/sidewalk surface. The character's feet touch this line.
   groundY: 600,
@@ -35,7 +35,7 @@ export const exterior = {
   building: { x: 520, y: 120, w: 620, h: 480 },
 
   // FIXED: the front door. The character stops at its centre (doorX) and
-  // walks through it. The camera pushes in on this rectangle from 3s to 4.5s.
+  // walks through it. The camera pushes in on this rectangle from 4s to 6.5s.
   door: { x: 860, y: 420, w: 110, h: 180 },
 
   // The character starts off-screen to the left at this x.
@@ -49,7 +49,7 @@ export const exterior = {
 // Centre of the exterior door, where the character stops.
 export const doorX = exterior.door.x + exterior.door.w / 2; // 915
 
-// Classroom set (4.5s to 10s)
+// Classroom set (6.5s to 15s)
 export const classroom = {
   // y of the classroom floor. The character's feet touch this line.
   floorY: 620,
@@ -62,11 +62,11 @@ export const classroom = {
   characterHeight: 160,
 
   // FIXED: the classroom door on the left wall. The character appears here
-  // at 4.5s and starts walking at 5s.
+  // at 6.5s and starts walking at 7.2s.
   door: { x: 60, y: 380, w: 110, h: 240 },
 
   // FIXED: the projector screen on the back wall. The Omarchy logo goes inside
-  // this rectangle during the reveal (7s to 10s).
+  // this rectangle during the reveal (10.5s to 15s).
   screen: { x: 400, y: 70, w: 480, h: 270 },
 
   // FIXED: the seat the character sits in. x is the centre of the chair. y is

@@ -6,8 +6,8 @@
 //   2. The camera transform is applied, so themes draw in WORLD coordinates
 //      (the 1280x720 set from layout.js) and the engine handles push-ins/zooms.
 //   3. The theme's draw functions are called in this order:
-//        exterior  (0s to 4.5s):  drawBackground, drawBuilding, drawDoor, drawCharacter, drawForeground*
-//        classroom (4.5s to 10s): drawClassroom, drawProjector, drawCharacter, drawForeground*
+//        exterior  (0s to 6.5s):  drawBackground, drawBuilding, drawDoor, drawCharacter, drawForeground*
+//        classroom (6.5s to 15s): drawClassroom, drawProjector, drawCharacter, drawForeground*
 //      Each one is called as fn(ctx, s), where s is the state object from
 //      timeline.js. Any required function the theme leaves out falls back to
 //      the grey-box version. (* = optional)
@@ -15,12 +15,16 @@
 //      SCREEN coordinates (good for colour grading, vignettes, film grain).
 //   5. The engine draws the fade-to-black between sets, then the credit tag
 //      from theme.json in the bottom-right corner. Themes never draw credits.
+//   6. The loop (13.5s to 15s): the camera flies into the projector screen and
+//      the engine shows the NEXT scene's opening shot on it, so at 15s the
+//      screen fills the frame and the montage cuts seamlessly to the next
+//      team. Themes don't draw this; it's automatic.
 //
 // Every draw call is wrapped in ctx.save()/ctx.restore(), so a theme can't
 // leak transforms or styles into the next call.
 
 import * as layout from './layout.js';
-import { getState } from './timeline.js';
+import { getState, T } from './timeline.js';
 import * as greybox from './greybox.js';
 
 export const SCENE_ORDER = {
@@ -113,13 +117,27 @@ function call(ctx, theme, fnName, s) {
   }
 }
 
+// The opening shot (t = 0, no credit tag) of a theme, drawn once and cached.
+// This is what appears on the projector screen of the scene before it.
+export function openingShot(theme) {
+  if (!theme.opening) {
+    const c = document.createElement('canvas');
+    c.width = layout.WIDTH;
+    c.height = layout.HEIGHT;
+    renderFrame(c.getContext('2d'), theme, 0, { credit: false });
+    theme.opening = c;
+  }
+  return theme.opening;
+}
+
 // Draw the credit tag. Same style for every theme.
-export function drawCredit(ctx, meta) {
+export function drawCredit(ctx, meta, alpha = 1) {
+  if (alpha <= 0) return;
   const team = meta.team;
   const members = (meta.members || []).join(' · ');
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = alpha;
   ctx.font = '700 18px ui-monospace, "JetBrains Mono", monospace';
   const teamW = ctx.measureText(team).width;
   ctx.font = '400 14px ui-monospace, "JetBrains Mono", monospace';
@@ -145,8 +163,10 @@ export function drawCredit(ctx, meta) {
   ctx.restore();
 }
 
-// Draw the whole scene for `theme` at time `t` (seconds, 0..10).
-export function renderFrame(ctx, theme, t, { guides = false, credit = true } = {}) {
+// Draw the whole scene for `theme` at time `t` (seconds, 0..15).
+// `next` is the theme that plays after this one (for the loop). It defaults to
+// this same theme, so a single scene loops into itself.
+export function renderFrame(ctx, theme, t, { guides = false, credit = true, next = theme } = {}) {
   const s = getState(t);
   s.layout = layout;
 
@@ -163,7 +183,18 @@ export function renderFrame(ctx, theme, t, { guides = false, credit = true } = {
   ctx.translate(layout.WIDTH / 2, layout.HEIGHT / 2);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
-  for (const fnName of SCENE_ORDER[s.scene]) call(ctx, theme, fnName, s);
+  const sc = layout.classroom.screen;
+  for (const fnName of SCENE_ORDER[s.scene]) {
+    call(ctx, theme, fnName, s);
+    // The loop, part 1: the next scene appears on the projector screen, in
+    // front of the theme's screen content but behind the character.
+    if (fnName === 'drawProjector' && s.handoff > 0 && next) {
+      ctx.save();
+      ctx.globalAlpha = s.handoff;
+      ctx.drawImage(openingShot(next), sc.x, sc.y, sc.w, sc.h);
+      ctx.restore();
+    }
+  }
   if (guides) greybox.drawGuides(ctx, s);
 
   // Screen space from here on.
@@ -173,7 +204,16 @@ export function renderFrame(ctx, theme, t, { guides = false, credit = true } = {
     ctx.fillStyle = `rgba(0,0,0,${s.fade})`;
     ctx.fillRect(0, 0, layout.WIDTH, layout.HEIGHT);
   }
-  if (credit) drawCredit(ctx, theme.meta);
+  // The loop, part 2: over the last 0.3s, lay the next opening shot over the
+  // whole frame, so the final frame matches the next scene's first frame
+  // exactly even if the theme drew something in front of the screen.
+  const lock = Math.max(0, (t - (T.end - 0.3)) / 0.3);
+  if (lock > 0 && next) {
+    ctx.globalAlpha = Math.min(1, lock);
+    ctx.drawImage(openingShot(next), 0, 0);
+    ctx.globalAlpha = 1;
+  }
+  if (credit) drawCredit(ctx, theme.meta, s.creditAlpha);
   ctx.restore();
   return s;
 }

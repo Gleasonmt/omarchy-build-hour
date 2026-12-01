@@ -1,7 +1,7 @@
 # Omarchy Build Hour: The Classroom Challenge
 
 A Pwnisher-style community challenge, in game form, for the DFW Omarchy meetup.
-Every team gets the same 10-second scene with the same timing and positions:
+Every team gets the same 15-second scene with the same timing and positions:
 
 > A character runs into a building, opens the classroom door, sits down, and a
 > projector flicks on with an Omarchy reveal.
@@ -32,14 +32,16 @@ python -m http.server 8000
 
 Keys: Space pause, ← → step 0.1s, R restart, G guides, H hud.
 
-## The 10 seconds
+## The 15 seconds
 
 | Beat | Time | What happens | Camera |
 | --- | --- | --- | --- |
-| Outside | 0–3s | Character runs up to the building | gentle follow |
-| The door | 3–5s | Opens the door and goes in; fade to the classroom at 4.5s | push-in on the door |
-| The seat | 5–7s | Walks to the desk and sits | wide shot of the room |
-| The reveal | 7–10s | Projector flicks on at exactly 7.0s with the Omarchy logo | slow zoom on the screen |
+| Outside | 0–4s | Character runs up to the building | gentle follow |
+| The door | 4–7s | Opens the door and goes in; fade to the classroom at 6.5s | push-in on the door |
+| The seat | 7–10.5s | Walks to the desk and sits | wide shot of the room |
+| The reveal | 10.5–15s | Projector flicks on at exactly 10.5s with the Omarchy logo | slow zoom on the screen |
+
+**The loop:** from 13.5s the camera flies into the projector screen, and the next team's opening shot appears on it. At 15s the screen fills the frame, so every scene flows straight into the next one in the montage (and a single scene loops into itself). The engine does this; themes don't draw it.
 
 Themes are silent. One music track plays over the whole montage.
 
