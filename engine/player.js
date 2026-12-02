@@ -6,8 +6,7 @@
 //   &hud=1            show time, beat, pose and draw time in the corner
 //   &t=5.2            freeze on one moment (handy for screenshots)
 //   &once=1           play once and hold the last frame (default: loop seamlessly)
-//   &bench=1          time how long 150 frames take to draw and log the result
-//                     (check.sh uses this)
+//   &check=1          don't play; wait for check.sh to call window.buildHourCheck()
 //
 // Keys while previewing: Space pause, ← → step 0.1s, R restart, G guides, H hud.
 //
@@ -15,7 +14,7 @@
 // { status: 'loading' | 'playing' | 'done' | 'error', t, errors }, also
 // mirrored as <html data-status="..." data-errors="N">.
 
-import { loadTheme, renderFrame } from './engine.js';
+import { loadTheme, renderFrame, SCENE_ORDER } from './engine.js';
 import { DURATION } from './layout.js';
 
 const params = new URLSearchParams(location.search);
@@ -38,6 +37,7 @@ function showError(msg) {
 }
 
 let theme;
+const loadStart = performance.now();
 try {
   theme = await loadTheme(themeName);
   document.title = `${theme.meta.team} · Omarchy Build Hour`;
@@ -46,23 +46,7 @@ try {
   showError(`Could not load theme "${themeName}": ${err.message}`);
   theme = await loadTheme('greybox');
 }
-
-// Benchmark: draw 150 frames spread over the scene as fast as possible, with
-// the real clock, and log the times. check.sh reads the BENCH line.
-if (params.get('bench') === '1') {
-  const times = [];
-  for (let i = 0; i < 150; i++) {
-    const t0 = performance.now();
-    renderFrame(ctx, theme, (i * 0.1) % 15);
-    ctx.getImageData(0, 0, 1, 1); // wait for the drawing to really finish
-    times.push(performance.now() - t0);
-  }
-  times.sort((a, b) => a - b);
-  const r = { median: times[75], p95: times[142], max: times[149] };
-  for (const k in r) r[k] = Math.round(r[k] * 10) / 10;
-  console.log(`BENCH median=${r.median} p95=${r.p95} max=${r.max}`);
-  status.bench = r;
-}
+status.loadSeconds = Math.round((performance.now() - loadStart) / 100) / 10;
 
 // Looping is seamless: the last frame of the scene is its own first frame
 // (see "the loop" in engine.js), so it wraps straight round with no pause.
@@ -118,7 +102,90 @@ function frame(now) {
   document.documentElement.dataset.errors = status.errors.length;
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+if (params.get('check') === '1') {
+  // check.sh mode: no playback. check.py waits for status 'ready', then calls
+  // window.buildHourCheck(), which does everything with the real clock, after
+  // the theme (and all its images) have finished loading.
+  window.buildHourCheck = (times) => runCheck(times);
+  if (status.status !== 'error') status.status = 'ready';
+  document.documentElement.dataset.status = status.status;
+} else {
+  requestAnimationFrame(frame);
+}
+
+// Pixels of the canvas, for comparing frames.
+function pixels() {
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+// How many pixels differ noticeably between two frames.
+function countDiff(a, b) {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++;
+  }
+  return n;
+}
+
+// True if a frame is (almost) one flat colour: nothing was drawn.
+function looksBlank(px) {
+  let sum = 0;
+  let sq = 0;
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4 * 37) {
+    const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    sum += l;
+    sq += l * l;
+    n++;
+  }
+  const mean = sum / n;
+  return Math.sqrt(Math.max(0, sq / n - mean * mean)) < 3;
+}
+
+function runCheck(times) {
+  const result = { loadSeconds: status.loadSeconds, errors: [], blank: [], unstable: [], missing: [], shots: {} };
+
+  // Draw functions the theme leaves out (the grey-box is drawn instead).
+  if (themeName !== 'greybox') {
+    const required = new Set([...SCENE_ORDER.exterior, ...SCENE_ORDER.classroom]);
+    required.delete('drawForeground');
+    for (const fn of required) if (typeof theme.module[fn] !== 'function') result.missing.push(fn);
+  }
+
+  // Speed: 150 frames spread over the scene, real clock.
+  const times150 = [];
+  for (let i = 0; i < 150; i++) {
+    const t0 = performance.now();
+    renderFrame(ctx, theme, (i * 0.1) % 15);
+    ctx.getImageData(0, 0, 1, 1); // wait for the drawing to really finish
+    times150.push(performance.now() - t0);
+  }
+  const sorted = [...times150].sort((a, b) => a - b);
+  result.speed = { median: sorted[75], p95: sorted[142], max: sorted[149] };
+  for (const k in result.speed) result.speed[k] = Math.round(result.speed[k] * 10) / 10;
+  drawTimes.splice(0, drawTimes.length, ...times150.slice(-30));
+
+  // The same moment must look the same every time it's drawn, even with other
+  // moments drawn in between (the montage and the loop depend on it).
+  for (const t of [2, 5, 8.5, 12]) {
+    renderFrame(ctx, theme, t);
+    const a = pixels();
+    renderFrame(ctx, theme, t + 1.3);
+    renderFrame(ctx, theme, t);
+    if (countDiff(a, pixels()) > canvas.width * canvas.height * 0.002) result.unstable.push(t);
+  }
+
+  // Screenshots, with the HUD on top so they show the time and pose.
+  for (const t of times) {
+    renderFrame(ctx, theme, t, { credit: false }); // the credit tag isn't the theme's
+    if (looksBlank(pixels())) result.blank.push(t);
+    const s = renderFrame(ctx, theme, t);
+    drawHud(s);
+    result.shots[t] = canvas.toDataURL('image/png');
+  }
+  result.errors = [...new Set([...status.errors, ...theme.errors])];
+  return result;
+}
 
 addEventListener('keydown', (e) => {
   const now = performance.now();

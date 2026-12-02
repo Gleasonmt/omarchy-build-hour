@@ -4,10 +4,11 @@
 #   ./check.sh <team>
 #
 # It checks the folder (name, theme.json, CREDITS.md, file sizes, no
-# internet URLs in code), then plays the theme in a hidden browser and
-# saves screenshots of the key moments so you (or your agent) can look at
-# them. Any error the theme throws is printed, and the drawing speed is
-# measured. Exits 1 if anything failed.
+# internet URLs in code), then plays the theme in a hidden browser once it
+# has fully loaded: it prints any errors, flags blank frames and frames that
+# change each time they're drawn, measures the drawing speed, and saves
+# screenshots of the key moments so you (or your agent) can look at them.
+# Exits 1 if anything failed.
 
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -64,7 +65,10 @@ else
   echo "$urls" | sed 's/^/        /'
 fi
 
-# 2. Play it in a hidden browser
+# 2. Play it in a hidden browser. engine/check.py waits until the theme has
+# fully loaded (images included), then checks for errors, blank frames,
+# frames that change each time they're drawn, and drawing speed, and saves
+# the screenshots.
 browser=$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)
 if [[ -z "$browser" ]]; then
   bad "no Chromium or Chrome found, so the theme could not be played"
@@ -74,53 +78,7 @@ out="${TMPDIR:-/tmp}/build-hour-check/$team"
 profile="${TMPDIR:-/tmp}/build-hour-check/.profile"
 rm -rf "$out"
 mkdir -p "$out" "$profile"
-url="file://$PWD/index.html?theme=$team&hud=1"
-errors=""
-# One moment per beat, plus the door push-in and the start of the loop.
-for t in 2 5 8.5 11 12.5 13.9; do
-  log=$("$browser" --headless=new --allow-file-access-from-files --user-data-dir="$profile" \
-    --enable-logging=stderr --v=0 --window-size=1280,720 --virtual-time-budget=3000 \
-    --screenshot="$out/t$t.png" "$url&t=$t" 2>&1)
-  errors+=$(grep -E ':CONSOLE' <<<"$log" | grep -viE 'favicon|DevTools' | sed -E 's/^.*CONSOLE[^]]*\] //')
-  errors+=$'\n'
-done
-errors=$(sort -u <<<"$errors" | sed '/^$/d')
-if [[ -z "$errors" ]]; then
-  ok "plays with no errors"
-else
-  bad "the browser reported errors (a function that throws is replaced by the grey-box):"
-  echo "$errors" | sed 's/^/        /'
-fi
-
-# 3. Speed: time 150 frames with the real clock (screenshots freeze the clock,
-# so this is a separate run). Hidden browsers draw without the graphics card,
-# so these numbers are slower than a real window; the limits allow for that.
-benchlog="$out/bench.log"
-"$browser" --headless=new --allow-file-access-from-files --user-data-dir="$profile" \
-  --enable-logging=stderr --v=0 "file://$PWD/index.html?theme=$team&bench=1" >"$benchlog" 2>&1 &
-bpid=$!
-bench=""
-for _ in $(seq 1 150); do
-  bench=$(grep -m1 -o 'BENCH [^"]*' "$benchlog" 2>/dev/null)
-  [[ -n "$bench" ]] && break
-  sleep 0.2
-done
-kill "$bpid" 2>/dev/null
-wait "$bpid" 2>/dev/null
-if [[ -z "$bench" ]]; then
-  bad "could not measure the drawing speed"
-else
-  median=$(sed -E 's/.*median=([0-9.]+).*/\1/' <<<"$bench")
-  p95=$(sed -E 's/.*p95=([0-9.]+).*/\1/' <<<"$bench")
-  speed="drawing speed: ${median} ms per frame typically, ${p95} ms for the slowest 5%"
-  if awk -v m="$median" -v p="$p95" 'BEGIN { exit !(m > 16 || p > 40) }'; then
-    bad "$speed. Too slow for the montage: see \"Keep it fast\" in AGENTS.md"
-  elif awk -v m="$median" -v p="$p95" 'BEGIN { exit !(m > 10 || p > 25) }'; then
-    echo "  warn  $speed. A bit heavy: see \"Keep it fast\" in AGENTS.md"
-  else
-    ok "$speed"
-  fi
-fi
+python3 engine/check.py "$browser" "$PWD" "$team" "$out" "$profile" || fail=1
 
 if command -v magick >/dev/null; then
   magick montage "$out"/t2.png "$out"/t5.png "$out"/t8.5.png "$out"/t11.png "$out"/t12.5.png "$out"/t13.9.png \

@@ -242,9 +242,20 @@ finish before the scene starts.
 
 ### Bigger effects
 
-- **Images:** draw them with `ctx.drawImage`. The camera zooms in up to 2x on
-  the door and 2.67x on the projector screen, so make anything that appears
-  there sharp enough: a screen image should be at least 1280x720.
+- **Images:** load them with `loadImage()` in `setup()` and draw them with
+  `ctx.drawImage`. Use ordinary image files: **WebP or JPEG** for paintings
+  and backgrounds, **PNG** for sprites that need transparency. Don't build
+  your own loader or pack pixels into a custom file format; `loadImage()`
+  and `./check.sh` already handle big images. Resize images to the size they
+  are drawn at (a full-set background is 1280x720, or 2560x1440 to stay sharp
+  in the push-in) instead of shipping 4K originals.
+- **Sharpness:** the camera zooms in up to 2x on the door and 2.67x on the
+  projector screen, so whatever appears there needs the extra resolution: a
+  screen image should be at least 1280x720.
+- **AI-generated art:** great, but generate a handful of images, not dozens,
+  and keep the originals outside your theme folder. Ask for no text in the
+  image and draw any lettering in code so it stays crisp. Note the tool in
+  `CREDITS.md`.
 - **Sprite sheets** work better than video: pick the frame from `s.t`.
 - **Pre-render static layers** (a detailed background) once in `setup()` into
   an off-screen canvas, then draw that each frame. Keep each frame quick; the
@@ -294,9 +305,11 @@ R restart, G guides, H hud.
 ```
 
 It checks the folder (name, `theme.json`, `CREDITS.md`, file sizes, no
-internet URLs), plays the theme in a hidden browser, prints any errors your
-draw functions throw, measures the drawing speed, and saves screenshots of
-six key moments. **Open the
+internet URLs), then plays the theme in a hidden browser once it has fully
+loaded, images included. It prints any errors your draw functions throw,
+flags blank frames and frames that change each time they're drawn, measures
+the drawing speed, and saves screenshots of six key moments (with the time,
+pose and draw time in the corner). **Open the
 screenshots and look at them**: check that the character stands on the
 ground, the door and screen line up, the logo is on the screen at 11s, and
 nothing grey from the blueprint is showing through. Fix problems, run it

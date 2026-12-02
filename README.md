@@ -78,4 +78,4 @@ saves screenshots of the key moments.
 - `themes/_example/`: a working placeholder theme to copy
 - `themes/<team>/`: one folder per team
 - `AGENTS.md` (and `CLAUDE.md`, a link to it): the rules and theme API for AI agents
-- `check.sh`: checks a theme and screenshots it
+- `check.sh`: checks a theme and screenshots it (the browser part is `engine/check.py`, Python standard library only)
