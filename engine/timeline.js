@@ -56,7 +56,10 @@ const WALK_STRIDES = 1.8;
 // x, y   = the anchor: centre-bottom of the character, i.e. between the feet.
 // pose   = 'run' | 'stop' | 'open' | 'enter' | 'stand' | 'walk' | 'sit' | 'seated'
 // p      = 0..1 progress through the current pose
-// phase  = continuous stride counter (use Math.sin(phase * 2 * Math.PI) for legs)
+// phase  = a steady clock, in strides (for things that keep their own beat).
+//          For legs and wheels use distance, so feet don't slide
+// distance = pixels travelled since this run or walk began
+// speed  = pixels per second right now (0 when standing still)
 // facing = 'right' (side-on, moving right) or 'away' (back to the camera,
 //          looking at the projector screen)
 function character(t) {
@@ -69,7 +72,8 @@ function character(t) {
     const k = Math.max(0, runP - brakeAt);
     const dist = v * runP - (v * k * k) / (2 * (1 - brakeAt));
     const x = lerp(L.exterior.startX, L.doorX, dist);
-    return { x, y: L.exterior.groundY, pose: 'run', p: runP, phase: t * RUN_STRIDES, facing: 'right' };
+    const speed = ((L.doorX - L.exterior.startX) / T.arriveAtDoor) * v * (1 - k / (1 - brakeAt));
+    return { x, y: L.exterior.groundY, pose: 'run', p: runP, phase: t * RUN_STRIDES, distance: x - L.exterior.startX, speed, facing: 'right' };
   }
   if (t < T.doorOpenStart) {
     return { x: L.doorX, y: L.exterior.groundY, pose: 'stop', p: progress(t, T.arriveAtDoor, T.doorOpenStart), phase: 0, facing: 'right' };
@@ -92,7 +96,8 @@ function character(t) {
   if (t < T.walkEnd) {
     const p = progress(t, T.walkStart, T.walkEnd);
     const x = lerp(L.classroomDoorX, L.classroom.seat.x, easeInOut(p));
-    return { x, y: floor, pose: 'walk', p, phase: (t - T.walkStart) * WALK_STRIDES, facing: 'right' };
+    const speed = ((L.classroom.seat.x - L.classroomDoorX) / (T.walkEnd - T.walkStart)) * 4 * Math.min(p, 1 - p);
+    return { x, y: floor, pose: 'walk', p, phase: (t - T.walkStart) * WALK_STRIDES, distance: x - L.classroomDoorX, speed, facing: 'right' };
   }
   if (t < T.sitEnd) {
     return { x: L.classroom.seat.x, y: floor, pose: 'sit', p: progress(t, T.walkEnd, T.sitEnd), phase: 0, facing: 'away' };
@@ -160,7 +165,7 @@ export function getState(t) {
     t, // seconds since the start, 0..15
     scene: t < T.cut ? 'exterior' : 'classroom',
     beat: { name: b.name, index: BEATS.indexOf(b), p: progress(t, b.start, b.end) },
-    char: character(t),
+    char: { distance: 0, speed: 0, ...character(t) },
     door: {
       // 0 = closed, 1 = fully open (exterior door).
       open: easeInOut(progress(t, T.doorOpenStart, T.doorOpenEnd)),

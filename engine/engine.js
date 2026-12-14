@@ -117,26 +117,28 @@ function call(ctx, theme, fnName, s) {
   }
 }
 
-// The opening shot (t = 0, no credit tag) of a theme, drawn once and cached.
-// This is what appears on the projector screen of the scene before it.
-export function openingShot(theme) {
-  if (!theme.opening) {
+// The opening shot (t = 0, no credit tag) of a theme, drawn once per scale
+// and cached. This is what appears on the projector screen of the scene
+// before it. (The montage's title card sets theme.openings itself.)
+export function openingShot(theme, scale = 1) {
+  theme.openings ||= {};
+  if (!theme.openings[scale]) {
     const c = document.createElement('canvas');
-    c.width = layout.WIDTH;
-    c.height = layout.HEIGHT;
-    renderFrame(c.getContext('2d'), theme, 0, { credit: false });
-    theme.opening = c;
+    c.width = Math.round(layout.WIDTH * scale);
+    c.height = Math.round(layout.HEIGHT * scale);
+    renderFrame(c.getContext('2d'), theme, 0, { credit: false, scale });
+    theme.openings[scale] = c;
   }
-  return theme.opening;
+  return theme.openings[scale];
 }
 
 // Draw the credit tag. Same style for every theme.
-export function drawCredit(ctx, meta, alpha = 1) {
+export function drawCredit(ctx, meta, alpha = 1, scale = 1) {
   if (alpha <= 0) return;
   const team = meta.team;
   const members = (meta.members || []).join(' · ');
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = alpha;
   ctx.font = '700 18px ui-monospace, "JetBrains Mono", monospace';
   const teamW = ctx.measureText(team).width;
@@ -165,13 +167,15 @@ export function drawCredit(ctx, meta, alpha = 1) {
 
 // Draw the whole scene for `theme` at time `t` (seconds, 0..15).
 // `next` is the theme that plays after this one (for the loop). It defaults to
-// this same theme, so a single scene loops into itself.
-export function renderFrame(ctx, theme, t, { guides = false, credit = true, next = theme } = {}) {
+// this same theme, so a single scene loops into itself. `scale` draws onto a
+// bigger canvas (2 = 2560x1440, for video exports); themes still draw in
+// 1280x720 coordinates and never see the difference.
+export function renderFrame(ctx, theme, t, { guides = false, credit = true, next = theme, scale = 1 } = {}) {
   const s = getState(t);
   s.layout = layout;
 
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.filter = 'none';
@@ -191,14 +195,14 @@ export function renderFrame(ctx, theme, t, { guides = false, credit = true, next
     if (fnName === 'drawProjector' && s.handoff > 0 && next) {
       ctx.save();
       ctx.globalAlpha = s.handoff;
-      ctx.drawImage(openingShot(next), sc.x, sc.y, sc.w, sc.h);
+      ctx.drawImage(openingShot(next, scale), sc.x, sc.y, sc.w, sc.h);
       ctx.restore();
     }
   }
   if (guides) greybox.drawGuides(ctx, s);
 
   // Screen space from here on.
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   call(ctx, theme, 'drawOverlay', s);
   if (s.fade > 0) {
     ctx.fillStyle = `rgba(0,0,0,${s.fade})`;
@@ -210,10 +214,10 @@ export function renderFrame(ctx, theme, t, { guides = false, credit = true, next
   const lock = Math.max(0, (t - (T.end - 0.3)) / 0.3);
   if (lock > 0 && next) {
     ctx.globalAlpha = Math.min(1, lock);
-    ctx.drawImage(openingShot(next), 0, 0);
+    ctx.drawImage(openingShot(next, scale), 0, 0, layout.WIDTH, layout.HEIGHT);
     ctx.globalAlpha = 1;
   }
-  if (credit) drawCredit(ctx, theme.meta, s.creditAlpha);
+  if (credit) drawCredit(ctx, theme.meta, s.creditAlpha, scale);
   ctx.restore();
   return s;
 }

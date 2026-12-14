@@ -68,6 +68,63 @@ Before submitting, run `./check.sh <your-team>`. It checks the folder, plays the
 theme in a hidden browser, prints any errors, measures the drawing speed and
 saves screenshots of the key moments.
 
+## Submit a theme
+
+```sh
+./submit.sh <your-team>
+```
+
+It runs `./check.sh`, then opens a pull request that adds only
+`themes/<your-team>/` (from your own fork if you can't push to this repo).
+Run it again after more changes and it updates the same pull request. Needs
+the GitHub CLI: `gh auth login`. Add `--dry-run` to see what would be sent.
+
+On GitHub, every pull request is checked: it may change only one folder in
+`themes/`, and that theme must pass `./check.sh`. The screenshots are attached
+to the check's run.
+
+## The montage
+
+```sh
+./montage.sh                  # every theme, with the title card
+./montage.sh retro medieval   # just these, in this order
+```
+
+It lists the themes into `themes.json`, loads every one before playing, then
+plays a title card and each team's scene, flying from each projector screen
+into the next scene and back to the title card at the end. Space starts it,
+F goes fullscreen, ← → skip, H shows the draw time. Add a music track as
+`music/montage.mp3` (see `music/README.md`).
+
+On GitHub Pages the montage is at `<pages-url>/montage.html` and updates
+itself a minute after each merge (`.github/workflows/pages.yml`).
+
+## Videos and live wallpapers
+
+```sh
+./wallpaper.sh montage                      # the whole montage as your wallpaper
+./wallpaper.sh neon-owls                    # one scene, looping
+./wallpaper.sh neon-owls round-table retro  # your own mix
+./wallpaper.sh list                         # the scenes you can pick
+./wallpaper.sh off                          # back to your normal wallpaper
+```
+
+It renders the video on your machine at your screen's size, so nothing needs
+downloading. On Omarchy 4 the shell plays it (and pauses it on battery); on
+older versions it uses mpvpaper, which it offers to install. Video
+wallpapers use extra power on laptops: `./wallpaper.sh off` switches back.
+
+To make a video file yourself (the grey-box one to show at the start, or
+the montage to share afterwards):
+
+```sh
+python3 engine/export.py greybox.mp4 greybox    # the blueprint, 1920x1080
+python3 engine/export.py montage.mp4            # everything, with the title card
+python3 engine/export.py mix.mp4 a b --scale 2  # 2560x1440
+```
+
+Every frame is drawn at its exact time, so the videos loop perfectly.
+
 ## Repo layout
 
 - `engine/`: shared timeline, layout, camera, grey-box and credits. Read-only for teams.
@@ -79,3 +136,8 @@ saves screenshots of the key moments.
 - `themes/<team>/`: one folder per team
 - `AGENTS.md` (and `CLAUDE.md`, a link to it): the rules and theme API for AI agents
 - `check.sh`: checks a theme and screenshots it (the browser part is `engine/check.py`, Python standard library only)
+- `submit.sh`: sends a theme in as a pull request
+- `montage.html`, `montage.sh` and `engine/montage.js`: every theme back to back; `engine/list-themes.py` writes the `themes.json` list
+- `engine/export.py`: renders scenes or the montage into a looping video; `wallpaper.sh` sets one as your wallpaper
+- `music/`: the montage's music track
+- `.github/`: the pull request check, the GitHub Pages deploy and CODEOWNERS

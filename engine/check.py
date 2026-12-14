@@ -91,11 +91,14 @@ def start_browser(browser, profile):
         os.dup2(child_in, 3)
         os.dup2(child_out, 4)
 
+    # Chromium puts its lock socket in $TMPDIR, and socket paths can't be
+    # longer than 108 characters, so a long TMPDIR would stop it starting.
+    env = {k: v for k, v in os.environ.items() if k != "TMPDIR"}
     proc = subprocess.Popen(
         [browser, "--headless=new", "--remote-debugging-pipe", "--allow-file-access-from-files",
          f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
          "--window-size=1280,720", "about:blank"],
-        pass_fds=(3, 4), preexec_fn=wire_up, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pass_fds=(3, 4), preexec_fn=wire_up, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     for fd in (to_browser_r, from_browser_w, child_in, child_out):
         os.close(fd)
     return proc, DevTools(to_browser_w, from_browser_r)
@@ -140,6 +143,10 @@ def main():
             return 1
 
         r = dt.evaluate(f"window.buildHourCheck({json.dumps(SHOTS)})", session, timeout=300)
+    except (EOFError, TimeoutError, OSError) as e:
+        line("FAIL", f"the hidden browser stopped working ({e}). Close other Chromium windows using"
+                     " the same profile, or try again")
+        return 1
     finally:
         proc.terminate()
         try:
@@ -189,6 +196,8 @@ def main():
     for t, url in r["shots"].items():
         with open(os.path.join(out, f"t{t}.png"), "wb") as f:
             f.write(base64.b64decode(url.split(",", 1)[1]))
+    with open(os.path.join(out, "character.png"), "wb") as f:
+        f.write(base64.b64decode(r["character"].split(",", 1)[1]))
     return 1 if failed else 0
 
 

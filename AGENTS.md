@@ -28,9 +28,11 @@ briefly, then start building.
    The folder name must be lowercase letters, numbers, `-` or `_`.
 3. **Use the same draw functions as `themes/_example/theme.js`**, with the
    same names and signatures. The list is below.
-4. **Draw the character at the anchor the engine gives you.** `s.char.x,
-   s.char.y` is the point between the character's feet. Draw upwards from it.
-   Never move the character, change its path or change any timing.
+4. **Same path, same speed, totally different character.** `s.char.x,
+   s.char.y` is the point on the ground under the character, and every team's
+   character is at that spot at that moment. Never change its path or timing.
+   Who they are and how they move is yours to invent, and it should look like
+   nobody else's. See "The character" below.
 5. **Keep the fixed positions:** the exterior door, the classroom door, the
    projector screen and the seat must line up with `engine/layout.js`. Your
    art can look like anything around them.
@@ -120,7 +122,7 @@ errors.
 | `s.t` | seconds since the start, 0 to 15 |
 | `s.scene` | `'exterior'` or `'classroom'` |
 | `s.beat` | `{ name, index, p }`: `name` is `outside`, `door`, `seat` or `reveal`; `p` is 0..1 through that beat |
-| `s.char` | `{ x, y, pose, p, phase, facing }`: see the character section |
+| `s.char` | `{ x, y, pose, p, distance, speed, phase, facing }`: see the character section |
 | `s.door.open` | 0..1, the exterior door |
 | `s.classroomDoor.open` | 0..1, the classroom door (open when the character appears, then closes) |
 | `s.projector` | `{ on, time, p }`: `on` from exactly 10.5s; `time` is seconds since it turned on; `p` is 0..1 through the reveal |
@@ -150,28 +152,77 @@ Turn on the guides to check your art lines up: `?theme=<team>&guides=1`.
 
 ### The character
 
-`(s.char.x, s.char.y)` is the anchor: centre-bottom, between the feet. Draw
-the character standing on it. Suggested heights: 130px outside
-(`s.layout.exterior.characterHeight`) and 160px in the classroom
-(`s.layout.classroom.characterHeight`, the camera is closer).
+The character is the star: it's what people compare when the scenes play back
+to back. Everyone's gets from A to B at the same speed, so the fun is in
+**how**. A generic person with swinging legs in a new costume is the one thing
+to avoid.
 
-| `s.char.pose` | When | What to draw |
+**Decide these before you write any drawing code**, and tell the team in a
+line or two:
+
+1. **Who is it?** Someone or something that belongs in this world. It doesn't
+   have to be human, or have legs.
+2. **How do they travel?** Pick a way of moving that isn't a normal run:
+   gallop, hop, roll, glide, hover, flap, slither, skate, scuttle, stomp,
+   tiptoe, cartwheel, ride something, get dragged by a dog.
+3. **What's their rhythm?** Heavy and slow, quick and twitchy, floaty, bouncy,
+   or snapping between a few held poses like a sprite or stop-motion puppet.
+4. **What trails along?** Something that reacts a moment later: a cape, ears,
+   a tail, a bag, sparks, dust, a light trail.
+5. **Their three moments:** how they open the door, how they go in, and how
+   they sit down. Each is a chance for a joke or a flourish.
+
+`(s.char.x, s.char.y)` is the anchor: the point on the ground under the middle
+of the character. Draw upwards from it. They can jump, bob, lean, spin and
+stretch around it, but they must stay over it. Suggested heights: 130px outside
+(`s.layout.exterior.characterHeight`) and 160px in the classroom
+(`s.layout.classroom.characterHeight`, the camera is closer). Whatever they
+ride or carry can make them bigger.
+
+The pose names say what happens in the story, not how to draw it:
+
+| `s.char.pose` | When | What has to happen |
 | --- | --- | --- |
-| `run` | 0–4s | running right, slowing down at the end |
-| `stop` | 4–4.4s | catching their breath at the door |
-| `open` | 4.4–5.3s | reaching for and opening the door |
-| `enter` | 5.3–6.5s | walking into the doorway, back to the camera: fade, shrink or darken into the dark doorway using `s.char.p` |
-| `stand` | 6.5–7.2s | standing just inside the classroom door |
-| `walk` | 7.2–9.4s | walking right to the seat |
-| `sit` | 9.4–10.5s | sitting down, back to the camera |
-| `seated` | 10.5–15s | seated, back to the camera, watching the screen |
+| `run` | 0–4s | they hurry to the building, moving right, braking at the end |
+| `stop` | 4–4.4s | they arrive at the door |
+| `open` | 4.4–5.3s | they make the door open (push, kick, knock, zap, bow) |
+| `enter` | 5.3–6.5s | they go through the doorway and are gone by the end, using `s.char.p` |
+| `stand` | 6.5–7.2s | they appear just inside the classroom door |
+| `walk` | 7.2–9.4s | they cross the room to the seat, moving right |
+| `sit` | 9.4–10.5s | they get into the seat and end up with their back to the camera |
+| `seated` | 10.5–15s | they watch the screen, back to the camera |
 
 - `s.char.p` is 0..1 through the current pose.
-- `s.char.phase` counts strides while running or walking. Use
-  `Math.sin(s.char.phase * 2 * Math.PI)` (or `stride(phase)` from helpers.js)
-  to swing the legs.
+- `s.char.distance` is how far they've travelled in this run or walk, in
+  pixels, and `s.char.speed` is how fast they're going. **Drive legs, wheels
+  and hops from `distance`**, so feet stay planted and wheels don't skid.
 - `s.char.facing` is `'right'` (side-on, moving right) or `'away'` (back to
   the camera).
+- `s.char.phase` is a steady clock in strides. It ignores the braking, so it
+  makes feet slide. Use it for things that keep their own beat.
+
+Some ways to move, all from the same `distance`:
+
+```js
+// Legs: feet stay planted, knees bend properly. Change the stride length,
+// lift and duty and it becomes a different creature.
+const [near, far] = gait(s.char.distance, 150, { lift: 0.25, duty: 0.3 });
+const knee = joint(0, hipY, near.x, near.y, thigh, shin);
+
+// Hops: one arc every 110px, squashed on landing.
+const hop = (s.char.distance / 110) % 1;
+const height = Math.sin(Math.PI * hop) * 40;
+
+// Wheels: they roll exactly as far as they travel.
+const angle = s.char.distance / wheelRadius;
+
+// Stop-motion or sprites: hold each pose, 8 a second.
+const held = Math.floor(s.t * 8) / 8;
+```
+
+For characters made from pictures, draw the body, head, limbs and props as
+separate images and move each one, or use a sprite sheet. One picture sliding
+along looks like a sticker.
 
 ## Keep it fast
 
@@ -213,13 +264,16 @@ animation. Use `s.t`.
 ### helpers.js
 
 ```js
-import { lerp, clamp, progress, easeIn, easeOut, easeInOut, rng, stride,
+import { lerp, clamp, progress, easeIn, easeOut, easeInOut, rng, gait, joint,
          drawOmarchyLogo, LOGO_WIDTH, LOGO_HEIGHT } from '../../engine/helpers.js';
 ```
 
 - `lerp(a, b, p)`, `clamp(v, a, b)`, `progress(t, start, end)` (0..1),
   and the easing functions.
 - `rng(seed)` returns a function that gives the same random numbers every time.
+- `gait(distance, strideLength, { lift, duty })` gives two feet that never
+  slide, and `joint(x0, y0, x1, y1, a, b, bend)` gives the knee or elbow
+  between two points. See "The character".
 - `drawOmarchyLogo(ctx, cx, cy, width, fill)` draws the logo centred on
   (cx, cy). `fill` can be any canvas fill: a colour, a gradient or a pattern
   made from an image. Set `ctx.shadowBlur` and `ctx.shadowColor` first for a
@@ -312,14 +366,34 @@ the drawing speed, and saves screenshots of six key moments (with the time,
 pose and draw time in the corner). **Open the
 screenshots and look at them**: check that the character stands on the
 ground, the door and screen line up, the logo is on the screen at 11s, and
-nothing grey from the blueprint is showing through. Fix problems, run it
-again, and only call the theme done when it says PASS.
+nothing grey from the blueprint is showing through.
+
+Then open `character.png`: close-ups of your character running, at the door,
+and walking to the seat, one moment after another. Ask yourself: could you
+tell who this is from the outline alone? Does the pose really change from one
+picture to the next? Would another team's character move like this? If it
+looks like a person jogging, go back and give them their own way of moving.
+
+Fix problems, run it again, and only call the theme done when it says PASS.
 
 ## Submitting
 
-When the team is happy, they submit by opening a pull request that adds
-only their `themes/<team>/` folder. Don't commit or push unless the team asks
-you to.
+When the team is happy, they submit with:
+
+```sh
+./submit.sh <team>             # checks it, then opens (or updates) the pull request
+./submit.sh <team> --dry-run   # shows what would be sent, sends nothing
+```
+
+It runs `./check.sh` first, and the pull request contains only
+`themes/<team>/`, even if other files in the repo were changed. It needs the
+GitHub CLI logged in (`gh auth login`; the team does that themselves). Only
+run `./submit.sh` (without `--dry-run`) when the team asks you to submit, and
+don't commit or push any other way. Running it again updates the same pull
+request.
+
+GitHub then checks the pull request: it must change only one folder in
+`themes/`, and that theme must pass `./check.sh`.
 
 ## Ideas for the extra mile
 

@@ -11,7 +11,7 @@
 //          s.t              seconds since start, 0..15
 //          s.scene          'exterior' (0 to 6.5s) or 'classroom' (6.5 to 15s)
 //          s.beat           { name: 'outside'|'door'|'seat'|'reveal', index, p }
-//          s.char           { x, y, pose, p, phase, facing }: (x, y) is the
+//          s.char           { x, y, pose, p, distance, speed, facing }: (x, y) is the
 //                           character's FEET, centre-bottom. Draw upwards from it.
 //                           pose: run, stop, open, enter, stand, walk, sit, seated
 //          s.door.open      0..1, the exterior door opening
@@ -24,7 +24,7 @@
 // seat and projector screen where layout.js puts them. The engine draws the
 // credit tag from theme.json; don't draw your own.
 
-import { lerp, easeInOut, rng, stride, drawOmarchyLogo } from '../../engine/helpers.js';
+import { lerp, easeInOut, rng, drawOmarchyLogo } from '../../engine/helpers.js';
 
 // A tiny palette. Change these and the whole theme changes.
 const C = {
@@ -115,7 +115,11 @@ export function drawClassroom(ctx, s) {
     ctx.fillRect(desk.x - 62, desk.y - 58, 8, 58);
     ctx.fillRect(desk.x + 54, desk.y - 58, 8, 58);
     // Classmates sit at every desk except the character's seat.
-    if (!desk.isSeat) drawPerson(ctx, desk.x, desk.y, 150, { pose: 'seated', p: 1, phase: 0, facing: 'away' }, C.classmate);
+    if (!desk.isSeat) {
+      ctx.save();
+      drawPlaceholder(ctx, desk.x, desk.y, 150, { pose: 'seated', p: 1, facing: 'away' }, C.classmate);
+      ctx.restore();
+    }
   }
 }
 
@@ -144,7 +148,7 @@ export function drawProjector(ctx, s) {
 // The character. Draw it standing on (s.char.x, s.char.y). Never change x/y.
 export function drawCharacter(ctx, s) {
   const h = s.scene === 'exterior' ? s.layout.exterior.characterHeight : s.layout.classroom.characterHeight;
-  drawPerson(ctx, s.char.x, s.char.y, h, s.char, C.character);
+  drawPlaceholder(ctx, s.char.x, s.char.y, h, s.char, C.character);
 }
 
 // Optional: things in front of the character (lamp posts, chair backs, rain).
@@ -160,54 +164,20 @@ export function drawOverlay(ctx, s) {
   ctx.fillRect(0, 0, 1280, 720);
 }
 
-// A simple person built from shapes. Shows how to use each pose.
-function drawPerson(ctx, x, y, h, c, color) {
-  let scale = 1;
-  let alpha = 1;
-  let lean = 0;
-  let sit = 0; // 0 standing .. 1 seated
-  let legs = 0; // leg swing amount
-  if (c.pose === 'run') { lean = 0.2; legs = 0.7; }
-  if (c.pose === 'walk') { lean = 0.05; legs = 0.4; }
-  if (c.pose === 'stop') lean = 0.2 * (1 - c.p);
-  if (c.pose === 'enter') { scale = lerp(1, 0.8, c.p); alpha = 1 - c.p; legs = 0.3; }
-  if (c.pose === 'sit') sit = easeInOut(c.p);
-  if (c.pose === 'seated') sit = 1;
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
+// PLACEHOLDER: a wooden peg that slides along. Replace it with your own
+// character. Decide who they are and how they get around BEFORE you draw them:
+// see "The character" in AGENTS.md. This only shows what each pose is for.
+function drawPlaceholder(ctx, x, y, h, c, color) {
+  ctx.translate(x, y); // the anchor: the ground under the character
+  if (c.pose === 'enter') ctx.globalAlpha = 1 - c.p; // gone by the end of the pose
+  const sit = c.pose === 'seated' ? 1 : c.pose === 'sit' ? easeInOut(c.p) : 0;
+  const tall = h * lerp(1, 0.75, sit);
   ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = h * 0.08;
-  ctx.lineCap = 'round';
-
-  const legLen = h * 0.42;
-  const hipY = -legLen * (1 - 0.45 * sit);
-  if (!(sit === 1 && c.facing === 'away')) {
-    const a = stride(c.phase) * legs;
-    for (const dir of [1, -1]) {
-      ctx.beginPath();
-      ctx.moveTo(0, hipY);
-      ctx.lineTo(Math.sin(a * dir) * legLen, 0);
-      ctx.stroke();
-    }
-  }
-  ctx.translate(0, hipY);
-  ctx.rotate(lean);
   ctx.beginPath();
-  ctx.roundRect(-h * 0.1, -h * 0.38, h * 0.2, h * 0.38, h * 0.05); // body
+  ctx.roundRect(-h * 0.14, -tall, h * 0.28, tall, h * 0.14);
   ctx.fill();
-  if (c.pose === 'open') {
-    // Reach for the door handle.
-    ctx.beginPath();
-    ctx.moveTo(0, -h * 0.3);
-    ctx.lineTo(h * 0.3 * Math.sin(Math.PI * c.p), -h * 0.2);
-    ctx.stroke();
+  if (c.facing === 'right') {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(h * 0.03, -tall + h * 0.12, h * 0.04, h * 0.06); // an eye, to show which way it faces
   }
-  ctx.beginPath();
-  ctx.arc(0, -h * 0.5, h * 0.11, 0, Math.PI * 2); // head
-  ctx.fill();
-  ctx.restore();
 }

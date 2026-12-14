@@ -142,6 +142,34 @@ function looksBlank(px) {
   return Math.sqrt(Math.max(0, sq / n - mean * mean)) < 3;
 }
 
+// Close-ups of the character: three rows that show how it moves.
+const CHARACTER_TIMES = [
+  [1.0, 1.08, 1.16, 1.24, 1.32, 1.4], // running, one moment after another
+  [3.8, 4.2, 4.7, 5.1, 5.6, 5.9], // stopping, opening the door, going in
+  [7.8, 7.95, 8.1, 8.25, 9.8, 10.4], // walking to the seat, sitting down
+];
+function characterSheet() {
+  const size = 280;
+  const sheet = document.createElement('canvas');
+  sheet.width = size * 6;
+  sheet.height = size * 3;
+  const c = sheet.getContext('2d');
+  c.font = '16px monospace';
+  CHARACTER_TIMES.forEach((row, j) => row.forEach((t, i) => {
+    const s = renderFrame(ctx, theme, t, { credit: false });
+    const h = s.scene === 'exterior' ? 130 : 160;
+    const view = h * 1.7 * s.camera.zoom;
+    const cx = (s.char.x - s.camera.x) * s.camera.zoom + canvas.width / 2;
+    const cy = (s.char.y - h * 0.6 - s.camera.y) * s.camera.zoom + canvas.height / 2;
+    c.drawImage(canvas, cx - view / 2, cy - view / 2, view, view, i * size, j * size, size - 4, size - 4);
+    c.fillStyle = '#000';
+    c.fillRect(i * size, j * size, 120, 22);
+    c.fillStyle = '#fff';
+    c.fillText(`${t}s ${s.char.pose}`, i * size + 5, j * size + 16);
+  }));
+  return sheet.toDataURL('image/png');
+}
+
 function runCheck(times) {
   const result = { loadSeconds: status.loadSeconds, errors: [], blank: [], unstable: [], missing: [], shots: {} };
 
@@ -183,6 +211,7 @@ function runCheck(times) {
     drawHud(s);
     result.shots[t] = canvas.toDataURL('image/png');
   }
+  result.character = characterSheet();
   result.errors = [...new Set([...status.errors, ...theme.errors])];
   return result;
 }

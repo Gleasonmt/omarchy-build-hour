@@ -65,11 +65,15 @@ else
   echo "$urls" | sed 's/^/        /'
 fi
 
+if grep -q "drawPlaceholder" "$dir/theme.js" 2>/dev/null; then
+  echo "  warn  still uses the example's placeholder peg. Design your own character (\"The character\" in AGENTS.md)"
+fi
+
 # 2. Play it in a hidden browser. engine/check.py waits until the theme has
 # fully loaded (images included), then checks for errors, blank frames,
 # frames that change each time they're drawn, and drawing speed, and saves
 # the screenshots.
-browser=$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)
+browser=${BUILD_HOUR_BROWSER:-$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)}
 if [[ -z "$browser" ]]; then
   bad "no Chromium or Chrome found, so the theme could not be played"
   exit 1
@@ -87,6 +91,7 @@ fi
 echo
 echo "Screenshots (look at them!): $out/"
 [[ -f "$out/contact.png" ]] && echo "All six on one sheet:        $out/contact.png"
+echo "The character, close up:     $out/character.png"
 echo "  t2 outside, t5 door, t8.5 walking to the seat, t11 logo on the screen,"
 echo "  t12.5 the reveal, t13.9 the loop into the next scene"
 echo
