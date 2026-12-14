@@ -1,5 +1,6 @@
 # Publishes the montage on GitHub Pages every time main changes, so a merged
 # theme appears in it a minute later: <pages-url>/montage.html
+# Skipped while the repo is private.
 name: Montage site
 
 on:
@@ -18,6 +19,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     environment:
       name: github-pages

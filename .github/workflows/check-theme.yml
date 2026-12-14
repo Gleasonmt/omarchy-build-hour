@@ -1,6 +1,7 @@
 # Checks every pull request: it must change exactly one team folder in
 # themes/ and nothing else, and that theme must pass ./check.sh. The
-# screenshots are attached to the run.
+# screenshots are attached to the run. The repo owner may also change the kit
+# itself; then the blueprint and the example are played instead.
 name: Check theme
 
 on:
@@ -20,11 +21,17 @@ jobs:
         id: scope
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          BY_OWNER: ${{ github.event.pull_request.user.login == github.repository_owner }}
         run: |
           git fetch --quiet --depth=1 origin "$BASE"
           files=$(git diff --name-only "$BASE" HEAD)
           echo "Changed files:"; echo "$files" | sed 's/^/  /'
           outside=$(echo "$files" | grep -v -E '^themes/[a-z0-9][a-z0-9_-]*/' || true)
+          if [[ -n "$outside" && "$BY_OWNER" == true ]]; then
+            echo "The owner is changing the kit, not adding a theme."
+            echo "kit=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ -n "$outside" ]]; then
             echo "::error::A theme pull request may only change files inside themes/<team>/. These are outside it:"
             echo "$outside" | sed 's/^/  /'
@@ -38,7 +45,19 @@ jobs:
           echo "team=$teams" >> "$GITHUB_OUTPUT"
           echo "Theme: themes/$teams/"
 
+      - name: The kit still plays
+        if: steps.scope.outputs.kit
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null || true
+          bash -n check.sh montage.sh submit.sh wallpaper.sh
+          browser=$(command -v google-chrome-stable || command -v google-chrome)
+          for theme in greybox _example; do
+            echo "$theme"
+            python3 engine/check.py "$browser" "$PWD" "$theme" "$RUNNER_TEMP/$theme" "$(mktemp -d)"
+          done
+
       - name: Run ./check.sh
+        if: steps.scope.outputs.team
         env:
           TEAM: ${{ steps.scope.outputs.team }}
           TMPDIR: ${{ runner.temp }}

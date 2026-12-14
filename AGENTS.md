@@ -59,6 +59,25 @@ briefly, then start building.
 13. **Run `./check.sh <team>` and look at the screenshots** before you say
     you're done. Fix every FAIL line.
 
+## The showcase scene
+
+`themes/_showcase/` is a finished scene that shows how far this can go. Play
+it with `?theme=_showcase`, or look at `docs/showcase.jpg`. Take the lessons,
+not the look:
+
+- **Every beat has an idea.** A leap into a slide, arms thrown wide to open the
+  door, a spin onto the stool, an owl that bursts into the logo.
+- **Everything shares one light.** The neon, the projector and the wet street
+  all colour the character.
+- **The world is alive.** Rain, reflections, people in the windows, classmates
+  who react to the reveal.
+
+Don't copy its style, character, moves or files, and don't start from it: copy
+`themes/_example/`. Don't read its code from top to bottom either. It's long,
+it was built with paid image and video tools over far more than 35 minutes, and
+it draws close to the speed limit. If you want one effect, read that part only
+(`rain.js` for rain and splashes, `wheelTrails` in `cast.js` for light trails).
+
 ## How the scene works
 
 The engine runs a canvas that is always 1280x720. Every frame it works out

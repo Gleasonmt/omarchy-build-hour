@@ -12,6 +12,22 @@ in one montage.
 Format inspired by Clinton Jones (Pwnisher). Omarchy is created by David
 Heinemeier Hansson (DHH).
 
+## See what's possible
+
+![Four moments from the showcase scene: a skater races through the rain, slides through a puddle, throws the door open, and the Omarchy logo lights up](docs/showcase.jpg)
+
+`themes/_showcase/` is a finished scene, there to watch and take ideas from:
+
+```sh
+chromium --app="file://$PWD/index.html?theme=_showcase" \
+  --allow-file-access-from-files --user-data-dir="$HOME/.cache/build-hour-preview"
+```
+
+It took much longer than a build hour and used paid AI image and video tools,
+so nobody is expected to match it. Simple scenes drawn entirely in code look
+great in the montage too. Start from `themes/_example/`, and make yours look
+like nothing else.
+
 ## Run it
 
 Open it in its own Chromium (or Chrome) window. No web server needed:
@@ -29,6 +45,7 @@ normal browser.
 | URL | What you get |
 | --- | --- |
 | `index.html?theme=greybox` | the grey-box blueprint |
+| `index.html?theme=_showcase` | the showcase scene |
 | `index.html?theme=<team>` | your theme |
 | `&guides=1` | the fixed door/seat/screen positions drawn on top |
 | `&hud=1` | time, beat, character pose and draw time per frame |
@@ -79,8 +96,8 @@ It runs `./check.sh`, then opens a pull request that adds only
 Run it again after more changes and it updates the same pull request. Needs
 the GitHub CLI: `gh auth login`. Add `--dry-run` to see what would be sent.
 
-On GitHub, every pull request is checked: it may change only one folder in
-`themes/`, and that theme must pass `./check.sh`. The screenshots are attached
+On GitHub, every team's pull request is checked: it may change only one folder
+in `themes/`, and that theme must pass `./check.sh`. The screenshots are attached
 to the check's run.
 
 ## The montage
@@ -97,7 +114,8 @@ F goes fullscreen, ← → skip, H shows the draw time. Add a music track as
 `music/montage.mp3` (see `music/README.md`).
 
 On GitHub Pages the montage is at `<pages-url>/montage.html` and updates
-itself a minute after each merge (`.github/workflows/pages.yml`).
+itself a minute after each merge (`.github/workflows/pages.yml`). This is
+skipped while the repo is private.
 
 ## Videos and live wallpapers
 
@@ -133,6 +151,7 @@ Every frame is drawn at its exact time, so the videos loop perfectly.
   - `engine.js`: loads a theme and draws each frame
   - `helpers.js`: easing, seeded random and `drawOmarchyLogo()` for themes to import
 - `themes/_example/`: a working placeholder theme to copy
+- `themes/_showcase/`: a finished scene to watch (it isn't in the montage)
 - `themes/<team>/`: one folder per team
 - `AGENTS.md` (and `CLAUDE.md`, a link to it): the rules and theme API for AI agents
 - `check.sh`: checks a theme and screenshots it (the browser part is `engine/check.py`, Python standard library only)
