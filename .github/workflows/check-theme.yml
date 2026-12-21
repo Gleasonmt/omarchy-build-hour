@@ -49,7 +49,7 @@ jobs:
         if: steps.scope.outputs.kit
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null || true
-          bash -n check.sh montage.sh submit.sh wallpaper.sh
+          bash -n check.sh montage.sh submit.sh wallpaper.sh preview.sh ready.sh showtime.sh
           browser=$(command -v google-chrome-stable || command -v google-chrome)
           for theme in greybox _example; do
             echo "$theme"

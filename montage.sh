@@ -17,7 +17,7 @@ if [[ $# -gt 0 ]]; then
   query="?only=$(IFS=,; echo "$*")"
 fi
 
-browser=$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)
+browser=${BUILD_HOUR_BROWSER:-$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)}
 if [[ -z "$browser" ]]; then
   echo "No Chromium or Chrome found. Install one (Omarchy ships Chromium)." >&2
   exit 1

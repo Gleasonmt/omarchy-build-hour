@@ -12,6 +12,35 @@ in one montage.
 Format inspired by Clinton Jones (Pwnisher). Omarchy is created by David
 Heinemeier Hansson (DHH).
 
+## At the meetup
+
+Bring a laptop with Omarchy (any Linux with Chrome or Chromium should work), a
+GitHub account, and an AI coding agent you're signed in to: Claude Code, Codex,
+OpenCode, Pi (it comes with Omarchy) or another. One laptop per team is enough.
+
+```sh
+git clone https://github.com/Gleasonmt/omarchy-build-hour
+cd omarchy-build-hour
+./ready.sh
+```
+
+`./ready.sh` checks the laptop and offers to install and log in to anything
+that's missing. Then:
+
+1. **Build.** Open your agent in this folder and tell it: *Read AGENTS.md and
+   build a (your idea) theme for team (team-name).* It asks who's on the team,
+   then gets to work.
+2. **Watch it.** `./preview.sh <team-name>`
+3. **Send it in.** `./submit.sh <team-name>` checks it and opens a pull
+   request. Run it again after more changes and it updates the same one.
+
+Every team's scene plays in the montage at the end of the night.
+
+**Hosting?** `./showtime.sh` lists the submissions, merges the ones whose check
+passed, and starts the montage. A team that can't submit can send its
+`themes/<team>/` folder with LocalSend: drop it into `themes/` and run
+`./montage.sh`.
+
 ## See what's possible
 
 ![Four moments from the showcase scene: a skater races through the rain, slides through a puddle, throws the door open, and the Omarchy logo lights up](docs/showcase.jpg)
@@ -19,8 +48,7 @@ Heinemeier Hansson (DHH).
 `themes/_showcase/` is a finished scene, there to watch and take ideas from:
 
 ```sh
-chromium --app="file://$PWD/index.html?theme=_showcase" \
-  --allow-file-access-from-files --user-data-dir="$HOME/.cache/build-hour-preview"
+./preview.sh _showcase
 ```
 
 It took much longer than a build hour and used paid AI image and video tools,
@@ -30,27 +58,24 @@ like nothing else.
 
 ## Run it
 
-Open it in its own Chromium (or Chrome) window. No web server needed:
-
 ```sh
-chromium --app="file://$PWD/index.html?theme=greybox" \
-  --allow-file-access-from-files --user-data-dir="$HOME/.cache/build-hour-preview"
+./preview.sh greybox
 ```
 
-Browsers block pages opened from files from loading their other files, so the
-`--allow-file-access-from-files` flag is needed. The separate
-`--user-data-dir` keeps that setting in this one window, away from your
-normal browser.
+It opens the scene in its own window, in Chromium or Chrome (whichever the
+laptop has), with no web server. Pages opened from files need
+`--allow-file-access-from-files` to load their other files, so the window uses
+a separate browser profile and your normal browser is left alone.
 
-| URL | What you get |
+| `./preview.sh ...` | What you get |
 | --- | --- |
-| `index.html?theme=greybox` | the grey-box blueprint |
-| `index.html?theme=_showcase` | the showcase scene |
-| `index.html?theme=<team>` | your theme |
-| `&guides=1` | the fixed door/seat/screen positions drawn on top |
-| `&hud=1` | time, beat, character pose and draw time per frame |
-| `&t=5.2` | freeze on one moment |
-| `&once=1` | play once instead of looping |
+| `greybox` | the grey-box blueprint |
+| `_showcase` | the showcase scene |
+| `<team>` | your theme |
+| `<team> guides` | the fixed door/seat/screen positions drawn on top |
+| `<team> hud` | time, beat, character pose and draw time per frame |
+| `<team> t=5.2` | freeze on one moment |
+| `<team> once` | play once instead of looping |
 
 Keys: Space pause, ← → step 0.1s, R restart, G guides, H hud.
 
@@ -113,6 +138,10 @@ into the next scene and back to the title card at the end. Space starts it,
 F goes fullscreen, ← → skip, H shows the draw time. Add a music track as
 `music/montage.mp3` (see `music/README.md`).
 
+At the meetup, the host runs `./showtime.sh` instead: it lists the
+submissions, merges the ones whose check passed (asking first), updates this
+copy and starts the montage. `./showtime.sh --list` only lists them.
+
 On GitHub Pages the montage is at `<pages-url>/montage.html` and updates
 itself a minute after each merge (`.github/workflows/pages.yml`). This is
 skipped while the repo is private.
@@ -154,8 +183,11 @@ Every frame is drawn at its exact time, so the videos loop perfectly.
 - `themes/_showcase/`: a finished scene to watch (it isn't in the montage)
 - `themes/<team>/`: one folder per team
 - `AGENTS.md` (and `CLAUDE.md`, a link to it): the rules and theme API for AI agents
+- `ready.sh`: checks a laptop has what the Build Hour needs, and helps install it
+- `preview.sh`: opens a scene in its own browser window
 - `check.sh`: checks a theme and screenshots it (the browser part is `engine/check.py`, Python standard library only)
 - `submit.sh`: sends a theme in as a pull request
+- `showtime.sh`: for the host: merges the submissions that passed and starts the montage
 - `montage.html`, `montage.sh` and `engine/montage.js`: every theme back to back; `engine/list-themes.py` writes the `themes.json` list
 - `engine/export.py`: renders scenes or the montage into a looping video; `wallpaper.sh` sets one as your wallpaper
 - `music/`: the montage's music track

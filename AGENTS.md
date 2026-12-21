@@ -62,7 +62,7 @@ briefly, then start building.
 ## The showcase scene
 
 `themes/_showcase/` is a finished scene that shows how far this can go. Play
-it with `?theme=_showcase`, or look at `docs/showcase.jpg`. Take the lessons,
+it with `./preview.sh _showcase`, or look at `docs/showcase.jpg`. Take the lessons,
 not the look:
 
 - **Every beat has an idea.** A leap into a slide, arms thrown wide to open the
@@ -167,7 +167,7 @@ All in `engine/layout.js` (read it) and in `s.layout`. Rectangles are
 | Other desks | `classroom.desks` (x = 340, 520, 700, 880, 1060) | suggested; the middle one is the seat |
 | Projector | `classroom.projector` = `{ x: 640, y: 700 }` | suggested: where the beam comes from |
 
-Turn on the guides to check your art lines up: `?theme=<team>&guides=1`.
+Turn on the guides to check your art lines up: `./preview.sh <team> guides`.
 
 ### The character
 
@@ -248,7 +248,7 @@ along looks like a sticker.
 The montage plays every theme back to back on an ordinary laptop, so each
 frame has to draw quickly. Aim for **under 8 ms per frame** in a real
 window. `./check.sh` measures it for you and fails a theme that's too slow.
-A person previewing in a window can also add `&hud=1` and watch the "draw"
+A person previewing in a window (`./preview.sh <team> hud`) can watch the "draw"
 line (green is fine, yellow is borderline, red is too slow). Screenshots
 can't show the draw time: their clock is frozen.
 
@@ -351,24 +351,21 @@ until then, and don't draw things in front of the screen (in
 
 ## Previewing
 
-Open the scene in a browser window, with no web server needed:
+Open the scene in its own browser window (Chromium or Chrome, whichever the
+laptop has, in a separate profile; no web server needed):
 
 ```sh
-chromium --app="file://$PWD/index.html?theme=<team>" \
-  --allow-file-access-from-files --user-data-dir="$HOME/.cache/build-hour-preview"
+./preview.sh <team>
 ```
 
-(`google-chrome-stable` works the same way.) The separate `--user-data-dir`
-keeps this setting out of the team's normal browser.
-
-| Add to the URL | What you get |
+| Add after the team | What you get |
 | --- | --- |
-| `&guides=1` | the fixed positions drawn on top of your art |
-| `&hud=1` | the time, beat, character pose and draw time per frame |
-| `&t=5.2` | freeze on one moment |
-| `&once=1` | play once instead of looping |
+| `guides` | the fixed positions drawn on top of your art |
+| `hud` | the time, beat, character pose and draw time per frame |
+| `t=5.2` | freeze on one moment |
+| `once` | play once instead of looping |
 
-`?theme=greybox` plays the blueprint. Keys: Space pause, ← → step 0.1s,
+`./preview.sh greybox` plays the blueprint. Keys: Space pause, ← → step 0.1s,
 R restart, G guides, H hud.
 
 ## Checking your work
