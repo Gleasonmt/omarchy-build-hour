@@ -6,7 +6,8 @@
 // with &guides=1 for checking that your art lines up.
 
 import * as L from './layout.js';
-import { clamp, lerp, easeInOut } from './timeline.js';
+import { clamp, lerp, progress, easeInOut } from './timeline.js';
+import { gait, joint } from './helpers.js';
 
 const G = {
   sky: '#2b2d31',
@@ -26,13 +27,19 @@ function lerpColor(a, b, p) {
   return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], p))).join(',')})`;
 }
 
-function label(ctx, text, x, y, color = G.text) {
+function label(ctx, text, x, y, color = G.text, size = 14) {
   ctx.save();
-  ctx.font = '600 14px ui-monospace, "JetBrains Mono", monospace';
+  ctx.font = `600 ${size}px ui-monospace, "JetBrains Mono", monospace`;
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.fillText(text, x, y);
   ctx.restore();
+}
+
+// Where the front door's handle is right now (it moves as the door swings).
+function doorHandle(open) {
+  const d = L.exterior.door;
+  return { x: d.x + d.w * (1 - 0.85 * open) - 14, y: d.y + d.h / 2 };
 }
 
 // Exterior
@@ -58,7 +65,7 @@ export function drawBuilding(ctx, s) {
       ctx.fillRect(b.x + 50 + col * 145, b.y + 40 + row * 90, 90, 55);
     }
   }
-  label(ctx, 'BUILDING', b.x + b.w / 2, b.y + 330);
+  label(ctx, 'BUILDING', b.x + b.w / 2, b.y + 28, G.text, 20); // above the windows, clear of the door
 }
 
 export function drawDoor(ctx, s) {
@@ -71,7 +78,8 @@ export function drawDoor(ctx, s) {
   ctx.fillStyle = G.mid;
   ctx.fillRect(d.x, d.y, w, d.h);
   ctx.fillStyle = G.line;
-  ctx.fillRect(d.x + w - 14, d.y + d.h / 2, 6, 6); // handle
+  const handle = doorHandle(s.door.open);
+  ctx.fillRect(handle.x, handle.y, 6, 6);
   label(ctx, 'DOOR', d.x + d.w / 2, d.y - 10);
 }
 
@@ -91,14 +99,19 @@ export function drawClassroom(ctx, s) {
   ctx.fillStyle = G.mid;
   ctx.fillRect(d.x, d.y, d.w * (1 - 0.85 * s.classroomDoor.open), d.h);
 
-  // Desks, with classmates (seen from behind) at every desk except the seat.
+  // Desks and stools, with classmates (seen from behind) at every desk except
+  // the seat.
   for (const desk of c.desks) {
     ctx.fillStyle = G.light;
     ctx.fillRect(desk.x - 70, desk.y - 70, 140, 12); // desk top
     ctx.fillStyle = G.mid;
     ctx.fillRect(desk.x - 62, desk.y - 58, 8, 58);
     ctx.fillRect(desk.x + 54, desk.y - 58, 8, 58);
-    if (!desk.isSeat) drawFigure(ctx, desk.x, desk.y, c.characterHeight * 0.96, { pose: 'seated', p: 1, phase: 0, facing: 'away' }, G.mid);
+    const stoolY = desk.y - c.characterHeight * SEATED_HIP + 4;
+    ctx.fillRect(desk.x - 24, stoolY, 48, 7);
+    ctx.fillRect(desk.x - 19, stoolY, 5, desk.y - stoolY);
+    ctx.fillRect(desk.x + 14, stoolY, 5, desk.y - stoolY);
+    if (!desk.isSeat) drawFigure(ctx, desk.x, desk.y, c.characterHeight, { pose: 'seated', p: 1, facing: 'away' }, G.light);
   }
   label(ctx, 'SEAT', c.seat.x, c.seat.y + 30);
 }
@@ -110,7 +123,7 @@ export function drawProjector(ctx, s) {
   if (!s.projector.on) {
     ctx.fillStyle = '#26272b';
     ctx.fillRect(sc.x, sc.y, sc.w, sc.h);
-    label(ctx, 'SCREEN', sc.x + sc.w / 2, sc.y + sc.h / 2 + 5, G.mid);
+    label(ctx, 'SCREEN', sc.x + sc.w / 2, sc.y + sc.h / 2 + 8, G.light, 24);
     return;
   }
   // Flick on: a couple of quick flickers, then steady. The screen stays blank:
@@ -160,96 +173,121 @@ export function drawProjector(ctx, s) {
 
 export function drawCharacter(ctx, s) {
   const h = s.scene === 'exterior' ? L.exterior.characterHeight : L.classroom.characterHeight;
-  drawFigure(ctx, s.char.x, s.char.y, h, s.char, G.line);
+  const c = { ...s.char };
+  if (c.pose === 'stop' || c.pose === 'open') {
+    // Reach for the door handle, pull it, and let go once the door is open.
+    const handle = doorHandle(s.door.open);
+    c.hold = { x: handle.x + 3 - c.x, y: handle.y + 3 - c.y };
+    c.grip = c.pose === 'stop' ? easeInOut(progress(c.p, 0.3, 1)) : 1 - easeInOut(progress(c.p, 0.5, 0.85));
+  }
+  drawFigure(ctx, c.x, c.y, h, c, G.text);
 }
 
-// A simple blocky person standing on (x, y). Exported so the example theme
-// can show how poses work; your theme should draw its own character.
+// Stick figure proportions, as parts of its height.
+const HEAD_R = 0.095;
+const SPINE = 0.34;
+const LEG = 0.235; // thigh, and shin
+const ARM = 0.17; // upper arm, and forearm
+const STANDING_HIP = 0.465;
+const SEATED_HIP = 0.25;
+
+const mix = (a, b, p) => ({ x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) });
+
+// A stick figure standing on (x, y). It is only a stand-in that shows what has
+// to happen when. Your theme's character should be someone else entirely, with
+// their own way of moving (see "The character" in AGENTS.md).
 export function drawFigure(ctx, x, y, h, c, color) {
-  const headR = h * 0.11;
-  const legLen = h * 0.42;
-  const bodyH = h * 0.36;
-  const swing = Math.sin(c.phase * Math.PI * 2);
-  let scale = 1;
-  let alpha = 1;
-  let lean = 0;
-  let hipDrop = 0; // how far the hips have dropped towards the chair
-  let armReach = 0; // 0..1 reaching for the door handle
-  let legSwing = 0; // radians
+  // 0 = standing still, 1 = at full speed. The legs, arms and lean all follow
+  // it, so the figure settles as it brakes instead of stopping mid-step.
+  const go = clamp((c.speed || 0) / (h * 1.2));
+  const inside = c.pose === 'walk';
+  const stride = h * (inside ? 1.03 : 1.15);
+  const duty = 0.35;
+  const away = c.facing === 'away';
+  const sit = c.pose === 'sit' ? easeInOut(c.p) : c.pose === 'seated' ? 1 : 0;
+  // 0 = side-on, 1 = back to the camera.
+  const turn = !away ? 0 : c.pose === 'enter' ? progress(c.p, 0, 0.2) : c.pose === 'sit' ? progress(c.p, 0, 0.4) : 1;
 
-  switch (c.pose) {
-    case 'run':
-      lean = 0.18;
-      legSwing = swing * 0.7;
-      break;
-    case 'walk':
-      lean = 0.05;
-      legSwing = swing * 0.4;
-      break;
-    case 'stop':
-      lean = 0.18 * (1 - c.p);
-      break;
-    case 'open':
-      armReach = Math.sin(Math.PI * c.p);
-      break;
-    case 'enter':
-      // Walk into the dark doorway: shrink and fade.
-      scale = lerp(1, 0.82, c.p);
-      alpha = 1 - easeInOut(c.p);
-      legSwing = swing * 0.3;
-      break;
-    case 'sit':
-      hipDrop = easeInOut(c.p);
-      break;
-    case 'seated':
-      hipDrop = 1;
-      break;
-  }
+  // Hips: a small bounce at each push-off, down onto the stool when sitting.
+  const u = (c.distance || 0) / stride;
+  const bounce = Math.cos(4 * Math.PI * (u - (duty + 0.5) / 2)) * 0.015 * go;
+  const crouch = (inside ? 0.02 : 0.03) * go;
+  const hip = { x: 0, y: -h * (lerp(STANDING_HIP, SEATED_HIP, sit) - crouch + bounce) };
 
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = h * 0.07;
+  // Spine
+  const lean = c.pose === 'run' ? 0.2 * go : inside ? 0.09 * go : c.pose === 'open' ? -0.1 * Math.sin(Math.PI * c.p) : 0;
+  const up = (d) => ({ x: hip.x + Math.sin(lean) * d * h, y: hip.y - Math.cos(lean) * d * h });
+  // The spine stops short of the head by half the line width, so the line and
+  // the head never overlap (that would show as a darker spot when it fades).
+  const neck = up(SPINE - 0.025);
+  const shoulder = up(SPINE - 0.045);
+  const head = up(SPINE + HEAD_R);
 
-  const hipY = -legLen + hipDrop * legLen * 0.45;
-  // Legs (hidden behind the chair when seated and facing away)
-  if (hipDrop < 1 || c.facing !== 'away') {
-    for (const dir of [1, -1]) {
-      const a = legSwing * dir;
-      const kneeX = hipDrop * h * 0.12 * (c.facing === 'away' ? 0 : 1);
-      ctx.beginPath();
-      ctx.moveTo(0, hipY);
-      ctx.lineTo(Math.sin(a) * legLen * 0.5 + kneeX, hipY + Math.cos(a) * legLen * 0.5 * (1 - hipDrop * 0.4));
-      ctx.lineTo(Math.sin(a) * legLen * 0.9 + kneeX * 0.6, 0);
-      ctx.stroke();
+  const steps = gait(c.distance || 0, stride, { lift: inside ? 0.1 : 0.2, duty });
+  const reach = (stride * duty) / 2;
+
+  // One leg and one arm. side: 1 = near (right, from behind), -1 = far (left).
+  const limbs = [-1, 1].map((side) => {
+    const step = steps[side === 1 ? 0 : 1];
+    const other = steps[side === 1 ? 1 : 0];
+
+    // Foot: planted when standing, on the gait when moving, lifting in turn
+    // when seen walking away.
+    let foot = mix({ x: side * h * lerp(0.05, 0.09, sit), y: 0 }, step, go);
+    if (c.pose === 'enter') foot = { x: foot.x, y: -Math.max(0, Math.sin(c.phase * Math.PI * 2) * side) * h * 0.07 };
+    // Knees bend forwards side-on, outwards from behind.
+    const thigh = h * lerp(LEG, 0.14, sit);
+    const shin = h * lerp(LEG, 0.2, sit);
+    const knee = mix(joint(hip.x, hip.y, foot.x, foot.y, thigh, shin, 1), joint(hip.x, hip.y, foot.x, foot.y, thigh, shin, side), turn);
+
+    // Arm: swings against the leg on its own side, hangs when still.
+    const swing = clamp(other.x / reach, -1, 1) * go;
+    const a = 0.08 * side + swing * (inside ? 0.6 : 0.9);
+    const bend = lerp(0.2, inside ? 0.8 : 1.4, go);
+    let elbow = { x: shoulder.x + Math.sin(a) * ARM * h, y: shoulder.y + Math.cos(a) * ARM * h };
+    let hand = { x: elbow.x + Math.sin(a + bend) * ARM * h, y: elbow.y + Math.cos(a + bend) * ARM * h };
+    // From behind the arms hang either side, then rest on the desk.
+    if (turn > 0) {
+      const hang = [{ x: side * h * 0.09, y: shoulder.y + h * 0.145 }, { x: side * h * 0.12, y: shoulder.y + h * 0.31 }];
+      const desk = [{ x: side * h * 0.1, y: shoulder.y + h * 0.1 }, { x: side * h * 0.19, y: -h * 0.44 }];
+      elbow = mix(elbow, mix(hang[0], desk[0], sit), turn);
+      hand = mix(hand, mix(hang[1], desk[1], sit), turn);
     }
-  }
-  // Body
+    // The near hand on the door handle.
+    if (side === 1 && c.grip > 0) {
+      const dx = c.hold.x - shoulder.x;
+      const dy = c.hold.y - shoulder.y;
+      const k = Math.min(1, (ARM * 2 * h) / Math.hypot(dx, dy));
+      const grab = { x: shoulder.x + dx * k, y: shoulder.y + dy * k };
+      hand = mix(hand, grab, c.grip);
+      // The elbow stays low on both sides of the body.
+      const at = (dir) => joint(shoulder.x, shoulder.y, hand.x, hand.y, ARM * h, ARM * h, dir);
+      elbow = mix(at(-1), at(1), progress(hand.x, h * 0.08, -h * 0.08));
+    }
+    return { leg: [hip, knee, foot], arm: [shoulder, elbow, hand] };
+  });
+
   ctx.save();
-  ctx.translate(0, hipY);
-  ctx.rotate(lean);
-  ctx.fillRect(-h * 0.09, -bodyH, h * 0.18, bodyH);
-  // Arm reaching for the door
-  if (armReach > 0) {
-    ctx.beginPath();
-    ctx.moveTo(0, -bodyH * 0.8);
-    ctx.lineTo(h * 0.3 * armReach, -bodyH * 0.55);
-    ctx.stroke();
+  ctx.translate(x, y);
+  if (c.pose === 'enter') {
+    // Into the dark doorway: shrink and fade.
+    ctx.globalAlpha *= 1 - easeInOut(c.p);
+    ctx.scale(lerp(1, 0.82, c.p), lerp(1, 0.82, c.p));
   }
-  // Head
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = h * 0.05;
+  // One path for the whole figure, so it fades evenly where the lines cross.
   ctx.beginPath();
-  ctx.arc(0, -bodyH - headR * 1.2, headR, 0, Math.PI * 2);
-  ctx.fill();
-  // A nose dot shows which way the character faces.
-  if (c.facing === 'right') {
-    ctx.fillStyle = G.dark;
-    ctx.fillRect(headR * 0.4, -bodyH - headR * 1.4, headR * 0.4, headR * 0.3);
+  for (const points of [...limbs.flatMap((l) => [l.leg, l.arm]), [hip, neck]]) {
+    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   }
-  ctx.restore();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, HEAD_R * h, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
