@@ -2,8 +2,8 @@
 # showtime.sh: for the host. Brings in every team's scene and starts the montage.
 #
 #   ./showtime.sh          list the submissions, merge the ones whose check
-#                          passed (it asks first), update this copy, then start
-#                          the montage
+#                          passed (it asks first; say n to go one by one),
+#                          update this copy, then start the montage
 #   ./showtime.sh --list   only list the submissions
 #   ./showtime.sh --yes    merge every submission that passed without asking
 #
@@ -104,15 +104,25 @@ if [[ $waited -gt 0 ]]; then echo "Now:"; show "$list"; fi
 to_merge=()
 passed=$(with_state passed "$list")
 if [[ -n "$passed" ]]; then
-  if [[ $mode == yes ]] || ask_yes "Merge the $(count "$passed") that passed?"; then
+  if [[ $mode == yes ]] || ask_yes "Merge all $(count "$passed") that passed?"; then
     while IFS=$'\t' read -r n _; do to_merge+=("$n"); done <<<"$passed"
+  else
+    # One at a time, to leave a scene out.
+    while IFS=$'\t' read -r n state folder team who url; do
+      if ask_yes "  Merge $team?" </dev/tty; then to_merge+=("$n"); fi
+    done <<<"$passed"
   fi
 fi
 # Ones that didn't pass: the host decides, one at a time (never with --yes).
 others=$(awk -F'\t' '$2 != "passed"' <<<"$list")
 if [[ -n "$others" && $mode == ask ]]; then
   while IFS=$'\t' read -r n state folder team who url; do
-    echo "$team: the check is $state. Details: $url"
+    case "$state" in
+      failed) why="its check failed" ;;
+      running) why="its check is still running" ;;
+      *) why="its check hasn't started" ;;
+    esac
+    echo "$team: $why. Details: $url"
     if ask_no "  Merge it anyway?" </dev/tty; then to_merge+=("$n"); fi
   done <<<"$others"
 fi
