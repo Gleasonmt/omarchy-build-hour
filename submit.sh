@@ -42,7 +42,8 @@ base_branch=${base_branch:-main}
 base="$remote/$base_branch"
 
 index=$(mktemp)
-trap 'rm -f "$index"' EXIT
+log=$(mktemp) # GitHub's own messages, shown only if something goes wrong
+trap 'rm -f "$index" "$log"' EXIT
 export GIT_INDEX_FILE="$index"
 git read-tree "$base"
 git rm -r --cached --quiet --ignore-unmatch -- "themes/$team"
@@ -118,8 +119,9 @@ fi
 tries=1
 [[ "$push_to" == "$remote" ]] || tries=6
 for ((attempt = 1; ; attempt++)); do
-  if git push --quiet --force "$push_to" "$commit:refs/heads/$branch"; then break; fi
+  if git push --quiet --force "$push_to" "$commit:refs/heads/$branch" 2>"$log"; then break; fi
   if [[ $attempt -ge $tries ]]; then
+    cat "$log" >&2
     echo "Couldn't send it to GitHub (see the message above). Your theme is safe here; run ./submit.sh $team again once that's fixed." >&2
     exit 1
   fi
@@ -139,7 +141,11 @@ body="Adds \`themes/$team/\`.
 - **Members:** $members
 
 \`./check.sh $team\` passed. Sent with \`./submit.sh\`."
-url=$(gh pr create --repo "$upstream" --base "$base_branch" --head "$head" \
-  --title "Theme: $team_name ($team)" --body "$body")
+if ! url=$(gh pr create --repo "$upstream" --base "$base_branch" --head "$head" \
+  --title "Theme: $team_name ($team)" --body "$body" 2>"$log"); then
+  cat "$log" >&2
+  echo "Couldn't open the pull request (see above). Run ./submit.sh $team again." >&2
+  exit 1
+fi
 echo "Submitted: $url"
 echo "The check runs on GitHub now. Once it's merged, your scene is in the montage."
