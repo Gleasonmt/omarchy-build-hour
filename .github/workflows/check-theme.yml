@@ -38,8 +38,19 @@ jobs:
             exit 1
           fi
           teams=$(echo "$files" | cut -d/ -f2 | sort -u)
+          # The owner may also remove scenes (one or several): then there is
+          # no theme left to check, so the kit is played instead.
+          if [[ "$BY_OWNER" == true ]] && [[ $(echo "$teams" | wc -l) -ne 1 || ! -d "themes/$teams" ]]; then
+            echo "The owner is removing or changing several themes, not adding one."
+            echo "kit=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ $(echo "$teams" | wc -l) -ne 1 ]]; then
             echo "::error::A pull request should change one team's folder. This one changes: $(echo $teams)"
+            exit 1
+          fi
+          if [[ ! -d "themes/$teams" ]]; then
+            echo "::error::This pull request removes themes/$teams/. Only the repo owner can remove a theme."
             exit 1
           fi
           echo "team=$teams" >> "$GITHUB_OUTPUT"
