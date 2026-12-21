@@ -79,9 +79,12 @@ if [[ -z "$browser" ]]; then
   exit 1
 fi
 out="${TMPDIR:-/tmp}/build-hour-check/$team"
-profile="${TMPDIR:-/tmp}/build-hour-check/.profile"
 rm -rf "$out"
-mkdir -p "$out" "$profile"
+mkdir -p "$out"
+# A browser profile of its own each time, so two checks at once (yours and
+# your agent's) don't trip over each other.
+profile=$(mktemp -d "${TMPDIR:-/tmp}/build-hour-profile.XXXXXX")
+trap 'rm -rf "$profile"' EXIT
 python3 engine/check.py "$browser" "$PWD" "$team" "$out" "$profile" || fail=1
 
 if command -v magick >/dev/null; then

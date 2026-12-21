@@ -55,11 +55,29 @@ if [[ "$tree" == "$(git rev-parse "$base^{tree}")" ]]; then
   exit 0
 fi
 
+# 3. The GitHub CLI and a login (a dry run doesn't need them).
+if [[ $dry_run -eq 0 ]]; then
+  if ! command -v gh >/dev/null; then
+    echo "This needs the GitHub CLI: run ./ready.sh, or sudo pacman -S github-cli, then gh auth login" >&2
+    exit 1
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "Log in to GitHub first: gh auth login   (then run ./submit.sh $team again)" >&2
+    exit 1
+  fi
+fi
+
 team_name=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["team"])' "themes/$team/theme.json")
 members=$(python3 -c 'import json,sys; print(", ".join(json.load(open(sys.argv[1]))["members"]))' "themes/$team/theme.json")
-# git needs a name for the commit; borrow the team's if this laptop has none.
-who=()
-git config user.email >/dev/null || who=(-c "user.name=$team_name" -c "user.email=$team@build-hour.invalid")
+# Sign the commit with your GitHub login and its private noreply address, never
+# the email in this laptop's git config: GitHub refuses pushes that would
+# publish an email its owner keeps private.
+if [[ $dry_run -eq 0 ]]; then
+  read -r gh_id gh_login < <(gh api user -q '"\(.id) \(.login)"')
+  who=(-c "user.name=$gh_login" -c "user.email=$gh_id+$gh_login@users.noreply.github.com")
+else
+  who=(-c "user.name=$team_name" -c "user.email=$team@build-hour.invalid")
+fi
 commit=$(git "${who[@]}" commit-tree "$tree" -p "$base" -m "Theme: $team_name ($team)" -m "Members: $members")
 
 echo "Your pull request will contain:"
@@ -76,16 +94,7 @@ if [[ $dry_run -eq 1 ]]; then
   exit 0
 fi
 
-# 3. Push it and open the pull request.
-if ! command -v gh >/dev/null; then
-  echo "This needs the GitHub CLI: install it (sudo pacman -S github-cli), then run gh auth login" >&2
-  exit 1
-fi
-if ! gh auth status >/dev/null 2>&1; then
-  echo "Log in to GitHub first: gh auth login   (then run ./submit.sh $team again)" >&2
-  exit 1
-fi
-
+# 4. Push it and open the pull request.
 upstream=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 permission=$(gh repo view --json viewerPermission -q .viewerPermission)
 branch="theme/$team"
@@ -104,10 +113,16 @@ else
   head="$head_owner:$branch"
 fi
 
-# A new fork can take a few seconds to be ready.
-for attempt in 1 2 3 4 5 6; do
+# A new fork can take a few seconds to be ready, so a push to a fork gets
+# a few tries. A push to the repo itself either works or it doesn't.
+tries=1
+[[ "$push_to" == "$remote" ]] || tries=6
+for ((attempt = 1; ; attempt++)); do
   if git push --quiet --force "$push_to" "$commit:refs/heads/$branch"; then break; fi
-  if [[ $attempt -eq 6 ]]; then echo "Couldn't push to $push_to." >&2; exit 1; fi
+  if [[ $attempt -ge $tries ]]; then
+    echo "Couldn't send it to GitHub (see the message above). Your theme is safe here; run ./submit.sh $team again once that's fixed." >&2
+    exit 1
+  fi
   sleep 5
 done
 
