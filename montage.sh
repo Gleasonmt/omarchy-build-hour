@@ -27,9 +27,9 @@ profile="${XDG_CACHE_HOME:-$HOME/.cache}/build-hour-montage"
 url="file://$PWD/montage.html$query"
 if command -v uwsm-app >/dev/null; then
   setsid -f uwsm-app -- "$browser" --app="$url" --allow-file-access-from-files --user-data-dir="$profile" \
-    --autoplay-policy=no-user-gesture-required >/dev/null 2>&1
+    --autoplay-policy=no-user-gesture-required </dev/null >/dev/null 2>&1
 else
   setsid -f "$browser" --app="$url" --allow-file-access-from-files --user-data-dir="$profile" \
-    --autoplay-policy=no-user-gesture-required >/dev/null 2>&1
+    --autoplay-policy=no-user-gesture-required </dev/null >/dev/null 2>&1
 fi
 echo "Opened the montage. Press Space to start, F for fullscreen."

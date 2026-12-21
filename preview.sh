@@ -44,8 +44,8 @@ profile="${XDG_CACHE_HOME:-$HOME/.cache}/build-hour-preview"
 url="file://$PWD/index.html?$query"
 args=(--app="$url" --allow-file-access-from-files --user-data-dir="$profile")
 if command -v uwsm-app >/dev/null; then
-  setsid -f uwsm-app -- "$browser" "${args[@]}" >/dev/null 2>&1
+  setsid -f uwsm-app -- "$browser" "${args[@]}" </dev/null >/dev/null 2>&1
 else
-  setsid -f "$browser" "${args[@]}" >/dev/null 2>&1
+  setsid -f "$browser" "${args[@]}" </dev/null >/dev/null 2>&1
 fi
 echo "Opened $theme. Space pauses, ← → step, R restarts, G guides, H shows the draw time."
