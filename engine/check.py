@@ -184,10 +184,13 @@ def main():
     sp = r["speed"]
     speed = f"drawing speed: {sp['median']} ms per frame typically, {sp['p95']} ms for the slowest 5%"
     # Hidden browsers draw without the graphics card, so these limits are
-    # looser than the 8 ms a real window should manage.
-    if sp["median"] > 16 or sp["p95"] > 40:
+    # looser than the 8 ms a real window should manage. GitHub's check machine
+    # is about twice as slow as a laptop again, so it allows twice the time:
+    # a scene that passes on the laptop also passes the pull request check.
+    k = 2 if os.environ.get("GITHUB_ACTIONS") == "true" else 1
+    if sp["median"] > 16 * k or sp["p95"] > 40 * k:
         line("FAIL", f'{speed}. Too slow for the montage: see "Keep it fast" in AGENTS.md')
-    elif sp["median"] > 10 or sp["p95"] > 25:
+    elif sp["median"] > 10 * k or sp["p95"] > 25 * k:
         line("warn", f'{speed}. A bit heavy: see "Keep it fast" in AGENTS.md')
     else:
         line("ok", speed)
