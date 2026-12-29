@@ -139,9 +139,9 @@ if [[ "$branch" != main ]]; then
 fi
 git pull --ff-only --quiet
 python3 engine/list-themes.py >/dev/null
-teams=$(python3 -c 'import json; print(len(json.load(open("themes.json"))["themes"]))')
-echo "$teams team(s) in the montage."
-if [[ $teams -eq 0 ]]; then
+scenes=$(python3 -c 'import json; print(len(json.load(open("themes.json"))["themes"]))')
+if [[ $scenes -eq 1 ]]; then echo "1 scene in the montage."; else echo "$scenes scenes in the montage."; fi
+if [[ $scenes -eq 0 ]]; then
   echo "Nothing to play yet."
   exit 0
 fi
