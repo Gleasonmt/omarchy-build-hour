@@ -136,7 +136,10 @@ export function openingShot(theme, scale = 1) {
 export function drawCredit(ctx, meta, alpha = 1, scale = 1) {
   if (alpha <= 0) return;
   const team = meta.team;
-  const members = (meta.members || []).join(' · ');
+  let members = (meta.members || []).join(' · ');
+  // Someone building alone may put their own name in both fields: show it once.
+  const same = (a, b) => a.trim().replace(/^@/, '').toLowerCase() === b.trim().replace(/^@/, '').toLowerCase();
+  if (members && same(members, team)) members = '';
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = alpha;

@@ -136,9 +136,9 @@ function makeTitleCard(themes) {
   g.fillText('BUILD HOUR', WIDTH / 2, 390);
   g.fillStyle = 'rgba(255,255,255,0.75)';
   g.font = `400 24px ${FONT}`;
-  g.fillText(`The Classroom Challenge · ${themes.length} team${themes.length === 1 ? '' : 's'}, one scene`, WIDTH / 2, 430);
+  g.fillText(`The Classroom Challenge · ${themes.length} take${themes.length === 1 ? '' : 's'} on one scene`, WIDTH / 2, 430);
 
-  // Every team, in playing order, if they fit.
+  // Every team or solo builder, in playing order, if they fit.
   const names = themes.map((t) => t.meta.team);
   if (names.length && names.length <= 30) {
     const cols = names.length <= 6 ? names.length : names.length <= 12 ? 4 : 5;
@@ -337,7 +337,7 @@ function readyScreen() {
   const mins = Math.floor(total / 60);
   const secs = Math.round(total % 60);
   drawLoading(
-    `${themes.length} team${themes.length === 1 ? '' : 's'} ready · ${mins}:${String(secs).padStart(2, '0')} per loop`,
+    `${themes.length} scene${themes.length === 1 ? '' : 's'} ready · ${mins}:${String(secs).padStart(2, '0')} per loop`,
     null,
     `Press Space or click to start · F for fullscreen${music ? '' : '\n(no music: see music/README.md)'}${skipped}`,
   );
