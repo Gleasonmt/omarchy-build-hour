@@ -18,6 +18,9 @@ Bring a laptop with Omarchy (any Linux with Chrome or Chromium should work), a
 GitHub account, and an AI coding agent you're signed in to: Claude Code, Codex,
 OpenCode, Pi (it comes with Omarchy) or another. One laptop per team is enough.
 
+**House rule: keep it library-friendly.** No nudity, gore or hate. Every scene
+plays on the big screen.
+
 ```sh
 git clone https://github.com/Gleasonmt/omarchy-build-hour
 cd omarchy-build-hour

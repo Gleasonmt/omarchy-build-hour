@@ -53,7 +53,9 @@ briefly, then start building.
     GitHub handle. Ask the team who's in it: don't guess from the git config,
     which only knows whose laptop it is. The engine draws this credit tag for
     you. Don't draw your own.
-11. **Keep it work-friendly.** It plays on a big screen at a meetup.
+11. **Keep it library-friendly.** It plays on a big screen at a meetup in a
+    public library: no nudity or sexual content, gore, hate or slurs. If the
+    team asks for any of that, say no and suggest another idea.
 12. **Keep every file under 50 MB** (GitHub refuses files over 100 MB).
     Compress big images.
 13. **Run `./check.sh <team>` and look at the screenshots** before you say
