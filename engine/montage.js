@@ -592,8 +592,9 @@ async function load() {
   total = t;
 
   // Draw every opening shot now (the frame each scene flies into), so the
-  // first pass through the montage doesn't hitch.
-  for (const theme of themes) renderFrame(ctx, theme, 0, { credit: false, next: theme, scale: SCALE });
+  // first pass through the montage doesn't hitch. Off screen, so the last
+  // one doesn't flash up before the start screen.
+  for (const theme of themes) renderFrame(fadeCtx, theme, 0, { credit: false, next: theme, scale: SCALE });
   status.duration = total;
   status.themes = themes.map((th) => th.name);
 }
@@ -678,6 +679,7 @@ let paused = false;
 let startAt = 0; // performance.now() when montage time was 0
 let pausedAt = 0;
 let music = null;
+let musicChecked = false;
 
 function now() {
   return paused ? pausedAt : (performance.now() - startAt) / 1000;
@@ -717,14 +719,13 @@ function readyScreen() {
   const loop = `${Math.floor(total / 60)}:${String(Math.round(total % 60)).padStart(2, '0')}`;
   const blueprint = themes.some((th) => th.blueprint) ? ' + blueprint' : '';
   const info = `${n} scene${n === 1 ? '' : 's'}${blueprint} · ${loop} loop · F for fullscreen`;
-  const notes = [
-    music ? '' : 'No music: see music/README.md',
-    status.skipped.length ? `Skipped (failed to load): ${status.skipped.map((s) => s.split(':')[0]).join(', ')}` : '',
-  ].filter(Boolean).join('  ·  ');
+  const skipped = status.skipped.length ? `Skipped (failed to load): ${status.skipped.map((s) => s.split(':')[0]).join(', ')}` : '';
   const t0 = performance.now();
   const tick = () => {
     if (started) return;
     const idle = (performance.now() - t0) / 1000;
+    // The music may still be loading; say so only once we know it's missing.
+    const notes = [musicChecked && !music ? 'No music: see music/README.md' : '', skipped].filter(Boolean).join('  ·  ');
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     drawTitle(ctx, 0, { idle, credits: false });
     drawPrompt(ctx, idle, info, notes);
@@ -798,11 +799,23 @@ try {
     };
     status.status = 'ready';
   } else {
-    music = await findMusic();
-    if (params.get('autostart') === '1') start();
-    else {
+    if (params.get('autostart') === '1') {
+      music = await findMusic();
+      musicChecked = true;
+      start();
+    } else {
+      // Show the start screen straight away and find the music meanwhile.
+      // If someone starts before it arrives, it joins in at the right spot.
       status.status = 'ready';
       readyScreen();
+      findMusic().then((found) => {
+        music = found;
+        musicChecked = true;
+        if (music && started && !paused) {
+          music.currentTime = now() % (music.duration || Infinity);
+          music.play().catch(() => {});
+        }
+      });
     }
   }
 } catch (err) {
