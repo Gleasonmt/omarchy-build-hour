@@ -136,8 +136,10 @@ to the check's run.
 ```
 
 It lists the themes into `themes.json`, loads every one before playing, then
-plays a title card and each team's scene, flying from each projector screen
-into the next scene and back to the title card at the end. Space starts it,
+plays a title card, the grey-box blueprint (so everyone sees what each take
+starts from) and each team's scene, flying from each projector screen into
+the next scene and back to the title card at the end. Add `?blueprint=0` to
+the montage URL to leave the blueprint out. Space starts it,
 F goes fullscreen, ← → skip, H shows the draw time. Add a music track as
 `music/montage.mp3` (see `music/README.md`).
 
