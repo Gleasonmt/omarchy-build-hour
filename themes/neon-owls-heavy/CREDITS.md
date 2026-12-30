@@ -1,4 +1,4 @@
-# Credits: Neon Owls (AI art)
+# Credits: Neon Owls
 
 ## AI-generated pictures
 
