@@ -1,6 +1,7 @@
 # Publishes the montage on GitHub Pages every time main changes, so a merged
 # theme appears in it a minute later: <pages-url>/montage.html
-# Skipped while the repo is private.
+# Skipped while the repo is private. If a deploy ever fails, re-run it:
+# the montage on the host laptop never depends on this site.
 name: Montage site
 
 on:
@@ -10,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # deploy-pages looks up the uploaded site
   pages: write
   id-token: write
 
@@ -31,9 +33,9 @@ jobs:
           python3 engine/list-themes.py
           mkdir _site
           cp -r index.html montage.html themes.json engine themes music _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
