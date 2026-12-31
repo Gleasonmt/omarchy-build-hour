@@ -166,6 +166,13 @@ downloading. On Omarchy 4 the shell plays it (and pauses it on battery); on
 older versions it uses mpvpaper, which it offers to install. Video
 wallpapers use extra power on laptops: `./wallpaper.sh off` switches back.
 
+The scenes are 16:9. A video background always fills the screen, so on an
+ultrawide or a 16:10 laptop the edges would be cut off. Instead the video is
+shaped to your biggest screen: by default it fills it edge to edge, half by
+stretching a little and half by trimming the top, so the team names stay in
+view. Add `--fit whole` for the whole picture with blurred sides, or
+`--fit stretch` to stretch it.
+
 To make a video file yourself (the grey-box one to show at the start, or
 the montage to share afterwards):
 
