@@ -151,12 +151,12 @@ On GitHub Pages the montage is at `<pages-url>/montage.html` and updates
 itself a minute after each merge (`.github/workflows/pages.yml`). This is
 skipped while the repo is private.
 
-## Videos and live wallpapers
+## Video wallpapers
 
 ```sh
-./wallpaper.sh montage                      # the whole montage as your wallpaper
-./wallpaper.sh neon-owls                    # one scene, looping
-./wallpaper.sh neon-owls round-table retro  # your own mix
+./wallpaper.sh montage                      # the whole montage as your video wallpaper
+./wallpaper.sh thundercat                   # one scene, looping
+./wallpaper.sh thundercat reese lyle        # your own mix
 ./wallpaper.sh list                         # the scenes you can pick
 ./wallpaper.sh off                          # back to your normal wallpaper
 ```
