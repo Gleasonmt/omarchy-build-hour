@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # wallpaper.sh: use the Build Hour montage, or your favourite scenes, as a
-# looping live wallpaper on Omarchy.
+# looping video wallpaper on Omarchy.
 #
-#   ./wallpaper.sh montage                      every team, with the title card
-#   ./wallpaper.sh neon-owls                    one scene, looping into itself
-#   ./wallpaper.sh neon-owls round-table retro  your own mix, looping round
+#   ./wallpaper.sh montage                      every scene, with the title card
+#   ./wallpaper.sh thundercat                   one scene, looping into itself
+#   ./wallpaper.sh thundercat reese lyle        your own mix, looping round
 #   ./wallpaper.sh list                         the scenes you can pick
 #   ./wallpaper.sh off                          back to your normal wallpaper
 #
@@ -42,7 +42,7 @@ turn_off() {
     fi
     rm -f "$previous"
   else
-    pkill -x mpvpaper && echo "Stopped the live wallpaper." || echo "No live wallpaper was running."
+    pkill -x mpvpaper && echo "Stopped the video wallpaper." || echo "No video wallpaper was running."
   fi
 }
 
@@ -84,7 +84,7 @@ if [[ -f "$video" ]] && [[ -z "$(find engine themes -newer "$video" -print -quit
   echo "Using $video"
 else
   scale=$(pick_scale)
-  echo "Rendering $key (a minute or two)…"
+  echo "Rendering $key (about half a minute per scene on a fast PC, longer on a laptop)…"
   python3 engine/export.py "$video.part.mp4" --scale "$scale" ${scenes[@]+"${scenes[@]}"}
   mv "$video.part.mp4" "$video"
 fi
@@ -107,5 +107,5 @@ else
   echo "(This lasts until you log out. Run it again after logging in.)"
 fi
 
-echo "Live wallpaper: $key"
+echo "Video wallpaper: $key"
 echo "Video wallpapers use extra power on laptops. Back to normal: ./wallpaper.sh off"
