@@ -4,7 +4,7 @@
 // blue legs, yellow boots, Claw Shield, Sword of Omens.
 // How: he does not jog. Outside he pounces in long cat-bounds, sword
 // lanced forward, body stretching flat at the top of each leap. Inside
-// Cats' Lair he prowls, low and long, sword held ready.
+// Cats' Lair he prowls, belly low and body long, cape and mane dragging.
 // Rhythm: coil, spring, hang, squash. Cape and mane lag a beat behind.
 // Moments: the Eye blasts the lair's mouth open; he dives through the
 // fangs; he spins and drops onto the throne as the Eye wakes the screen.
@@ -48,6 +48,9 @@ const HILT = {
   forward: { dx: 0.26, dy: 0.02, a: -0.12 },
   low: { dx: 0.14, dy: 0.18, a: 0.95 },
   overhead: { dx: 0.02, dy: -0.3, a: -1.52 },
+  // Point down across the lead knee. The prowl lean tips it further down,
+  // so it reads as carried, not lunged.
+  carry: { dx: 0.16, dy: 0.2, a: 0.62 },
 };
 
 const CROUCH = { rise: 0, lean: -0.18, hipDrop: 0.12, lag: 0.3, back: [-0.3, 0], front: [0.05, -0.02], sword: 'cocked', shield: 'back' };
@@ -231,6 +234,7 @@ function motion(c, H) {
     shield: 'hip',
     sway: 0,
     maneShift: 0,
+    neck: 0,
     perk: 0,
   };
 
@@ -299,15 +303,29 @@ function motion(c, H) {
     m.lean = 0.04;
     m.maneShift = lerp(-0.06 * H, 0, p);
   } else if (pose === 'walk') {
-    m.sword = 'forward';
-    m.shield = 'swing';
-    m.lean = 0.2;
-    m.hipDrop = 0.07 * H;
-    m.lag = 0.55;
-    m.energy = clamp((c.speed || 0) / 420);
-    const stride = H * 1.15;
-    m.sway = Math.sin(((c.distance || 0) / stride) * Math.PI * 2) * 0.04 * H;
-    m.maneShift = Math.sin(((c.distance || 0) / stride) * Math.PI * 2 - 0.7) * 0.05 * H - 0.04 * H;
+    // One long step: reach, set the paw, drag the hind leg through.
+    // The body stays low the whole way and gets longer as the paws split.
+    const stride = H * 1.28;
+    const u = mod(c.distance || 0, stride) / stride;
+    const stretch = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+    const energy = clamp((c.speed || 0) / 260);
+    const feet = prowlFeet(c.distance || 0, stride);
+    const plantB = { x: -0.18 * H, y: 0 };
+    const plantF = { x: 0.22 * H, y: 0 };
+    m.feet = {
+      back: { x: lerp(plantB.x, feet.back.x, energy), y: lerp(0, feet.back.y, energy) },
+      front: { x: lerp(plantF.x, feet.front.x, energy), y: lerp(0, feet.front.y, energy) },
+    };
+    m.hipDrop = lerp(0.08, 0.125 + 0.03 * stretch, energy) * H;
+    m.lean = lerp(0.1, 0.26 + 0.24 * stretch, energy);
+    m.lag = lerp(0.4, 1.05, energy);
+    m.sword = 'carry';
+    m.shield = 'back';
+    m.sway = Math.sin(u * Math.PI * 2) * 0.02 * H * energy;
+    m.maneShift = lerp(-0.04, -0.14 - 0.06 * stretch, energy) * H;
+    m.neck = 0.06 * stretch * energy;
+    m.phaseU = u;
+    m.energy = energy;
   } else if (pose === 'sit') {
     if (p < 0.42) {
       const u = p / 0.42;
@@ -1174,7 +1192,7 @@ function drawSide(ctx, H, m, c, glow, tick) {
   const shoulderY = hip.y - 0.28 * H;
   const near = { x: hip.x + 0.08 * H, y: shoulderY };
   const far = { x: hip.x - 0.05 * H, y: shoulderY };
-  const head = { x: hip.x + 0.07 * H, y: shoulderY - 0.16 * H };
+  const head = { x: hip.x + (0.07 + (m.neck || 0)) * H, y: shoulderY - 0.16 * H };
   const feet = m.feet || legsFromGait(c.distance || 0, H);
   // In the air the whole body rotates. On the ground only the torso leans,
   // so the boots stay planted.
@@ -1187,9 +1205,21 @@ function drawSide(ctx, H, m, c, glow, tick) {
     ctx.translate(-hip.x, -hip.y);
   }
 
+  // The prowl cape is drawn in anchor space so the lean cannot swing it
+  // up into a rigid plank. It has to stay on the floor, behind the legs.
+  if (m.pose === 'walk') {
+    const ax = Math.cos(m.lean);
+    const ay = Math.sin(m.lean);
+    const dx = near.x - hip.x;
+    const dy = near.y - hip.y;
+    drawCape(ctx, H, {
+      x: hip.x + dx * ax - dy * ay,
+      y: hip.y + dx * ay + dy * ax,
+    }, m);
+  }
   drawLeg(ctx, hip, feet.back, H);
   withLean(ctx, hip, torsoLean, () => {
-    drawCape(ctx, H, near, m);
+    if (m.pose !== 'walk') drawCape(ctx, H, near, m);
     const farHand = shieldHand(m, far, near, H, c.distance || 0);
     if (farHand) {
       const elbow = drawArm(ctx, far, farHand, H, -1);
@@ -1240,6 +1270,12 @@ function drawSide(ctx, H, m, c, glow, tick) {
   return { x: hip.x + dx * ax - dy * ay, y: hip.y + dx * ay + dy * ax - m.rise };
 }
 
+function prowlFeet(distance, stride) {
+  const [a, b] = gait(distance, stride, { lift: 0.04, duty: 0.7 });
+  if (a.x >= b.x) return { front: a, back: b };
+  return { front: b, back: a };
+}
+
 function legsFromGait(distance, H) {
   const stride = H * 1.15;
   const [a, b] = gait(distance, stride, { lift: 0.08, duty: 0.62 });
@@ -1259,10 +1295,22 @@ function shieldHand(m, far, near, H, distance) {
 }
 
 function drawCape(ctx, H, shoulder, m) {
+  const y = shoulder.y;
+  if (m.pose === 'walk') {
+    const ground = -4;
+    const trail = 0.78 * H;
+    poly(ctx, [
+      [shoulder.x - 0.02 * H, y],
+      [shoulder.x - 0.22 * H, y + 0.34 * H],
+      [shoulder.x - trail, ground],
+      [shoulder.x - trail * 0.42, ground],
+      [shoulder.x - 0.04 * H, Math.min(y + 0.28 * H, ground)],
+    ], C.cape, 2);
+    return;
+  }
   const tail = (0.28 + m.lag * 0.55) * H;
   const drop = (0.12 + m.lag * 0.28) * H;
   const x = shoulder.x - 0.12 * H + (m.maneShift || 0);
-  const y = shoulder.y;
   poly(ctx, [
     [shoulder.x - 0.02 * H, y],
     [x - tail, y + drop],
