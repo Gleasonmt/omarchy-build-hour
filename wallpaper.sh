@@ -13,14 +13,17 @@
 # Omarchy) at your screen's size, then sets it as your background. Run
 # `git pull` first to get the latest scenes.
 #
-# The scenes are 16:9. On a wider or taller screen (an ultrawide, a 16:10
-# laptop) the video is shaped to fit your biggest screen, because a video
-# background always fills the screen and would otherwise lose its edges:
-#   --fit fill     (the default) fills the screen edge to edge: half the
-#                  difference is made up by stretching a little, half by
-#                  trimming an edge, so the team names stay in view
-#   --fit whole    the whole picture, with blurred sides to fill the rest
-#   --fit stretch  stretched to the screen
+# The scenes are 16:9, and Omarchy fills every screen with the background,
+# cutting off whatever doesn't fit. So for other shapes (an ultrawide, a
+# 16:10 laptop, two different screens) it first makes a copy shaped for
+# your screens, so nothing is cut off:
+#   --fit stretch  (the default) stretched to fill your main screen, up to
+#                  35% wider or 15% narrower; past that, blurred edges fill
+#                  the rest
+#   --fit whole    the whole picture, unstretched, with blurred edges
+#   --fit fill     fills the main screen by cutting off the edges
+# Your main screen is the biggest one. With two screens of different shapes,
+# the other one shows the middle of the same video.
 #
 # Omarchy 4 plays video backgrounds itself (and pauses them on battery). On
 # older Omarchy it uses mpvpaper instead, which it offers to install.
@@ -65,60 +68,67 @@ pick_scale() {
   if ((h <= 1080)); then echo 1.5; elif ((h <= 1440)); then echo 2; else echo 3; fi
 }
 
-# The main screen's size in pixels: the biggest one, turned the way it's
-# mounted. BUILD_HOUR_SCREEN=3440x1440 pretends, for testing.
-screen_size() {
-  if [[ -n "${BUILD_HOUR_SCREEN:-}" ]]; then echo "${BUILD_HOUR_SCREEN/x/ }"; return; fi
+# Every screen's size in pixels, turned the way it's mounted, one "WxH" per
+# line. BUILD_HOUR_SCREENS="3440x1440 3840x1080" pretends, for testing.
+screens() {
+  if [[ -n "${BUILD_HOUR_SCREENS:-}" ]]; then printf '%s\n' $BUILD_HOUR_SCREENS; return; fi
   command -v hyprctl >/dev/null || return 0
   hyprctl monitors -j 2>/dev/null | python3 -c '
 import json, sys
-ms = json.load(sys.stdin)
-if ms:
-    m = max(ms, key=lambda m: m["width"] * m["height"])
+for m in json.load(sys.stdin):
     w, h = m["width"], m["height"]
     if m.get("transform", 0) % 2:
         w, h = h, w
-    print(w, h)' 2>/dev/null || true
+    print(f"{w}x{h}")' 2>/dev/null || true
 }
 
-# How to reshape a 16:9 video of height $4 for a $2 x $3 screen, with fit $1.
-# Prints "width height ffmpeg-filter", or nothing when it already fits.
+# How to reshape the $2 x $3 video for the screens after it, with fit $1.
+# Prints "width height name ffmpeg-filter", or nothing when it fits already.
+#
+# Omarchy draws the video once, at the widest width and the tallest height of
+# all the screens, cutting the video to that shape. Then each screen shows the
+# middle of that, cut to its own shape. So the copy is made in exactly that
+# shape (nothing cut the first time), with the main screen's part in the
+# middle, shaped for it.
 shape_filter() {
   python3 - "$@" <<'EOF'
-import math, sys
-fit, sw, sh, vh = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
-screen = sw / sh
-r = screen / (16 / 9)
-if abs(r - 1) < 0.02:
-    sys.exit()
+import sys
+fit, vw, vh = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+screens = [tuple(int(n) for n in s.split("x")) for s in sys.argv[4:]]
 even = lambda x: max(2, int(round(x / 2)) * 2)
-h = vh
-w = even(h * screen)
-if w > 3840:  # the most Omarchy's video background shows
-    w, h = 3840, even(3840 / screen)
-if fit == "stretch":
-    f = f"scale={w}:{h}"
-elif fit == "whole":
-    bw, bh = even(w / 10), even(h / 10)
+W, H = max(w for w, h in screens), max(h for w, h in screens)
+k = min(1, 4096 / W)  # wider than 4096 is too big for most video decoders
+W, H = even(W * k), even(H * k)
+main = max(screens, key=lambda s: s[0] * s[1])
+ma, src = main[0] / main[1], vw / vh
+# The part of the video the main screen shows.
+rw, rh = (H * ma, H) if ma < W / H else (W, W / ma)
+if fit == "fill":
+    cw, ch = rw, rh
+    content = f"scale={even(cw)}:{even(ch)}:force_original_aspect_ratio=increase:flags=lanczos,crop={even(cw)}:{even(ch)}"
+else:
+    stretch = min(max(ma / src, 0.85), 1.35) if fit == "stretch" else 1
+    c = src * stretch
+    cw, ch = (rw, rw / c) if c > rw / rh else (rh * c, rh)
+    content = f"scale={even(cw)}:{even(ch)}:flags=lanczos"
+covers = cw >= W - 2 and ch >= H - 2
+if covers and abs(W / H - src) < 0.01 and abs(cw / ch - src) < 0.01:
+    sys.exit()  # 16:9 screens: Omarchy shows the video as it is
+others = sorted(f"{w}x{h}" for w, h in screens if (w, h) != main) if len(set(screens)) > 1 else []
+name = "-".join([f"{main[0]}x{main[1]}"] + others)
+if covers:
+    f = f"{content},crop={W}:{H}"
+else:  # blurred, darkened edges behind the picture
+    bw, bh = even(W / 12), even(H / 12)
     f = (f"split[a][b];[a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
-         f"boxblur=6:2,scale={w}:{h},eq=brightness=-0.18:saturation=0.8[bg];"
-         f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2")
-elif r > 1:  # wider: stretch by sqrt(r), trim the rest, mostly off the top
-    tall = even(h * math.sqrt(r))
-    cut = tall - h
-    bottom = min(cut, even(tall * 0.02))  # the team name sits 2.8% above the bottom
-    f = f"scale={w}:{tall},crop={w}:{h}:0:{cut - bottom}"
-else:  # taller: narrow by sqrt(1/r), trim the rest, mostly off the left
-    wide = even(w / math.sqrt(r))
-    cut = wide - w
-    right = min(cut, even(wide * 0.012))  # ...and 1.6% in from the right
-    f = f"scale={wide}:{h},crop={w}:{h}:{cut - right}:0"
-print(w, h, f)
+         f"boxblur=6:2,scale={W}:{H},eq=brightness=-0.18:saturation=0.8[bg];"
+         f"[b]{content}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2")
+print(W, H, name, f)
 EOF
 }
 
 # Read --fit from anywhere in the arguments.
-fit=fill
+fit=stretch
 args=()
 while (($#)); do
   case "$1" in
@@ -130,7 +140,7 @@ done
 set -- ${args[@]+"${args[@]}"}
 case "$fit" in
   fill | whole | stretch) ;;
-  *) echo "--fit can be fill, whole or stretch (got \"$fit\")" >&2; exit 1 ;;
+  *) echo "--fit can be stretch, whole or fill (got \"$fit\")" >&2; exit 1 ;;
 esac
 
 case "${1:-}" in
@@ -167,18 +177,17 @@ else
   mv "$video.part.mp4" "$video"
 fi
 
-# Shape it to the screen, unless the screen is 16:9 already.
+# Shape it for the screens, unless they're all 16:9.
 play="$video"
-size=$(screen_size)
-if [[ -n "$size" ]] && command -v ffmpeg >/dev/null; then
-  read -r sw sh <<<"$size"
-  vh=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$video")
-  shape=$(shape_filter "$fit" "$sw" "$sh" "$vh")
+mapfile -t sizes < <(screens)
+if ((${#sizes[@]})) && command -v ffmpeg >/dev/null; then
+  IFS=, read -r vw vh < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$video")
+  shape=$(shape_filter "$fit" "$vw" "$vh" "${sizes[@]}")
   if [[ -n "$shape" ]]; then
-    read -r w h filter <<<"$shape"
-    play="$videos/$key.$fit-${w}x${h}.mp4"
+    read -r w h name filter <<<"$shape"
+    play="$videos/$key.$fit-$name.mp4"
     if [[ ! -f "$play" || "$play" -ot "$video" ]]; then
-      echo "Fitting it to your ${sw}x${sh} screen ($fit)…"
+      echo "Shaping it for your screen$( ((${#sizes[@]} > 1)) && echo s) (${sizes[*]}, $fit)…"
       ffmpeg -v error -y -i "$video" -filter_complex "[0:v]$filter,format=yuv420p" \
         -c:v libx264 -preset medium -crf 20 -an -movflags +faststart "$play.part.mp4"
       mv "$play.part.mp4" "$play"
